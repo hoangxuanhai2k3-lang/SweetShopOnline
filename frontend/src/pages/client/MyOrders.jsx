@@ -12,33 +12,37 @@ export default function MyOrders() {
 
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [cancellingId, setCancellingId] =
+    useState(null);
+
   const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  const loadOrders = async () => {
+    try {
+      setLoading(true);
+      setError("");
+
+      const data =
+        await orderService.getMyOrders();
+
+      setOrders(data);
+    } catch (err) {
+      console.error(
+        "Lỗi tải lịch sử đơn hàng:",
+        err,
+      );
+
+      setError(
+        err.response?.data?.message ||
+          "Không thể tải lịch sử đơn hàng.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const loadOrders = async () => {
-      try {
-        setLoading(true);
-        setError("");
-
-        const data =
-          await orderService.getMyOrders();
-
-        setOrders(data);
-      } catch (err) {
-        console.error(
-          "Lỗi tải lịch sử đơn hàng:",
-          err,
-        );
-
-        setError(
-          err.response?.data?.message ||
-            "Không thể tải lịch sử đơn hàng.",
-        );
-      } finally {
-        setLoading(false);
-      }
-    };
-
     if (isLoggedIn) {
       loadOrders();
     }
@@ -87,24 +91,53 @@ export default function MyOrders() {
   };
 
   const getStatusClass = (status) => {
-    switch (status) {
-      case "PENDING":
-        return "order-status pending";
+    return `order-status ${String(
+      status || "",
+    ).toLowerCase()}`;
+  };
 
-      case "CONFIRMED":
-        return "order-status confirmed";
+  const handleCancelOrder = async (order) => {
+    const confirmed = window.confirm(
+      `Bạn có chắc muốn hủy đơn hàng #${order.orderId} không?`,
+    );
 
-      case "SHIPPING":
-        return "order-status shipping";
+    if (!confirmed) {
+      return;
+    }
 
-      case "COMPLETED":
-        return "order-status completed";
+    try {
+      setCancellingId(order.orderId);
+      setError("");
+      setMessage("");
 
-      case "CANCELLED":
-        return "order-status cancelled";
+      const updatedOrder =
+        await orderService.cancelMyOrder(
+          order.orderId,
+        );
 
-      default:
-        return "order-status";
+      setOrders((previousOrders) =>
+        previousOrders.map((item) =>
+          item.orderId === updatedOrder.orderId
+            ? updatedOrder
+            : item,
+        ),
+      );
+
+      setMessage(
+        `Đã hủy đơn hàng #${order.orderId} thành công.`,
+      );
+    } catch (err) {
+      console.error(
+        "Lỗi hủy đơn hàng:",
+        err,
+      );
+
+      setError(
+        err.response?.data?.message ||
+          "Không thể hủy đơn hàng.",
+      );
+    } finally {
+      setCancellingId(null);
     }
   };
 
@@ -128,15 +161,21 @@ export default function MyOrders() {
         </Link>
       </div>
 
-      {loading && (
-        <p className="message">
-          Đang tải lịch sử đơn hàng...
+      {message && (
+        <p className="form-message success-message">
+          {message}
         </p>
       )}
 
-      {!loading && error && (
+      {error && (
         <p className="form-message error-message">
           {error}
+        </p>
+      )}
+
+      {loading && (
+        <p className="message">
+          Đang tải lịch sử đơn hàng...
         </p>
       )}
 
@@ -164,83 +203,107 @@ export default function MyOrders() {
           </section>
         )}
 
-      {!loading &&
-        !error &&
-        orders.length > 0 && (
-          <div className="orders-list">
-            {orders.map((order) => (
-              <article
-                key={order.orderId}
-                className="order-card"
-              >
-                <div className="order-card-header">
-                  <div>
-                    <h3>
-                      Đơn hàng #{order.orderId}
-                    </h3>
+      {!loading && orders.length > 0 && (
+        <div className="orders-list">
+          {orders.map((order) => (
+            <article
+              key={order.orderId}
+              className="order-card"
+            >
+              <div className="order-card-header">
+                <div>
+                  <h3>
+                    Đơn hàng #{order.orderId}
+                  </h3>
 
-                    <p>
-                      Ngày đặt:{" "}
-                      {formatDate(order.createdAt)}
-                    </p>
-                  </div>
+                  <p>
+                    Ngày đặt:{" "}
+                    {formatDate(order.createdAt)}
+                  </p>
+                </div>
 
-                  <span
-                    className={getStatusClass(
-                      order.status,
-                    )}
+                <span
+                  className={getStatusClass(
+                    order.status,
+                  )}
+                >
+                  {getStatusText(order.status)}
+                </span>
+              </div>
+
+              <div className="order-card-body">
+                <div className="order-info-item">
+                  <span>Người nhận</span>
+
+                  <strong>
+                    {order.customerName}
+                  </strong>
+                </div>
+
+                <div className="order-info-item">
+                  <span>Số điện thoại</span>
+
+                  <strong>{order.phone}</strong>
+                </div>
+
+                <div className="order-info-item">
+                  <span>Số sản phẩm</span>
+
+                  <strong>
+                    {order.items?.reduce(
+                      (total, item) =>
+                        total +
+                        Number(
+                          item.quantity || 0,
+                        ),
+                      0,
+                    ) || 0}
+                  </strong>
+                </div>
+
+                <div className="order-info-item total">
+                  <span>Tổng tiền</span>
+
+                  <strong>
+                    {formatPrice(
+                      order.totalAmount,
+                    )}{" "}
+                    đ
+                  </strong>
+                </div>
+              </div>
+
+              <div className="order-card-footer">
+                {order.status === "PENDING" && (
+                  <button
+                    type="button"
+                    className="cancel-order-button"
+                    disabled={
+                      cancellingId ===
+                      order.orderId
+                    }
+                    onClick={() =>
+                      handleCancelOrder(order)
+                    }
                   >
-                    {getStatusText(order.status)}
-                  </span>
-                </div>
+                    {cancellingId ===
+                    order.orderId
+                      ? "Đang hủy..."
+                      : "Hủy đơn"}
+                  </button>
+                )}
 
-                <div className="order-card-body">
-                  <div className="order-info-item">
-                    <span>Người nhận</span>
-                    <strong>
-                      {order.customerName}
-                    </strong>
-                  </div>
-
-                  <div className="order-info-item">
-                    <span>Số điện thoại</span>
-                    <strong>{order.phone}</strong>
-                  </div>
-
-                  <div className="order-info-item">
-                    <span>Số sản phẩm</span>
-                    <strong>
-                      {order.items?.reduce(
-                        (total, item) =>
-                          total + item.quantity,
-                        0,
-                      ) || 0}
-                    </strong>
-                  </div>
-
-                  <div className="order-info-item total">
-                    <span>Tổng tiền</span>
-                    <strong>
-                      {formatPrice(
-                        order.totalAmount,
-                      )}{" "}
-                      đ
-                    </strong>
-                  </div>
-                </div>
-
-                <div className="order-card-footer">
-                  <Link
-                    to={`/my-orders/${order.orderId}`}
-                    className="view-order-button"
-                  >
-                    Xem chi tiết
-                  </Link>
-                </div>
-              </article>
-            ))}
-          </div>
-        )}
+                <Link
+                  to={`/my-orders/${order.orderId}`}
+                  className="view-order-button"
+                >
+                  Xem chi tiết
+                </Link>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
     </main>
   );
 }

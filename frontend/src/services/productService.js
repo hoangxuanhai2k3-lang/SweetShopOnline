@@ -1,52 +1,85 @@
+
 import api from "./api";
 
 const productService = {
-  // Dành cho khách hàng: chỉ lấy sản phẩm đang hoạt động
-  getAllActiveProducts: async () => {
-    const response = await api.get("/products/active");
-    return response.data;
-  },
-
-  // Dành cho quản trị: lấy tất cả sản phẩm
-  getAllProducts: async () => {
-    const response = await api.get("/products");
-    return response.data;
-  },
-
-  getProductById: async (id) => {
-    const response = await api.get(`/products/${id}`);
-    return response.data;
-  },
-
-  getProductsByCategory: async (categoryId) => {
-    const response = await api.get(`/products/category/${categoryId}`);
+  /*
+   * Lấy toàn bộ sản phẩm đang được hiển thị
+   * cho trang khách hàng.
+   */
+  getAllActiveProducts: async (params = {}) => {
+    const response = await api.get(
+      "/products",
+      {
+        params,
+      },
+    );
 
     return response.data;
   },
 
-  searchProducts: async (keyword) => {
-    const response = await api.get("/products/search", {
-      params: { keyword },
-    });
+  /*
+   * Giữ thêm hàm này để các trang khác vẫn dùng được.
+   */
+  getAllProducts: async (params = {}) => {
+    const response = await api.get(
+      "/products",
+      {
+        params,
+      },
+    );
 
     return response.data;
   },
 
-  createProduct: async (product) => {
-    const response = await api.post("/products", product);
+  /*
+   * Lấy chi tiết sản phẩm theo ID.
+   */
+  getProductById: async (productId) => {
+    const response = await api.get(
+      `/products/${productId}`,
+    );
+
     return response.data;
   },
 
-  updateProduct: async (id, product) => {
-    const response = await api.put(`/products/${id}`, product);
+  /*
+   * Admin thêm sản phẩm.
+   */
+  createProduct: async (productData) => {
+    const response = await api.post(
+      "/products",
+      productData,
+    );
 
     return response.data;
   },
 
-  hideProduct: async (id) => {
-    const response = await api.delete(`/products/${id}`);
+  /*
+   * Admin cập nhật sản phẩm.
+   */
+  updateProduct: async (
+    productId,
+    productData,
+  ) => {
+    const response = await api.put(
+      `/products/${productId}`,
+      productData,
+    );
+
+    return response.data;
+  },
+
+  /*
+   * Admin xóa hoặc ẩn sản phẩm.
+   */
+  deleteProduct: async (productId) => {
+    const response = await api.delete(
+      `/products/${productId}`,
+    );
+
     return response.data;
   },
 };
 
 export default productService;
+

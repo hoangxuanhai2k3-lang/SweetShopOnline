@@ -1,4 +1,12 @@
 package com.sweetshop.repository;
+
 import com.sweetshop.entity.Payment;
 import org.springframework.data.jpa.repository.JpaRepository;
-public interface PaymentRepository extends JpaRepository<Payment, Long> {}
+
+import java.util.Optional;
+
+public interface PaymentRepository
+        extends JpaRepository<Payment, Long> {
+
+    Optional<Payment> findByOrderId(Long orderId);
+}

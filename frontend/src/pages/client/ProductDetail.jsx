@@ -1,0 +1,333 @@
+import { useEffect, useState } from "react";
+import {
+  Link,
+  useNavigate,
+  useParams,
+} from "react-router-dom";
+
+import { useAuth } from "../../context/AuthContext";
+import { useCart } from "../../context/CartContext";
+import productService from "../../services/productService";
+
+export default function ProductDetail() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+
+  const { isLoggedIn } = useAuth();
+  const { addToCart } = useCart();
+
+  const [product, setProduct] = useState(null);
+  const [quantity, setQuantity] = useState(1);
+
+  const [loading, setLoading] = useState(true);
+  const [adding, setAdding] = useState(false);
+
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    const loadProduct = async () => {
+      try {
+        setLoading(true);
+        setError("");
+
+        const data =
+          await productService.getProductById(id);
+
+        setProduct(data);
+      } catch (err) {
+        console.error(
+          "Lỗi tải chi tiết sản phẩm:",
+          err,
+        );
+
+        setError(
+          err.response?.data?.message ||
+            "Không thể tải thông tin sản phẩm.",
+        );
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadProduct();
+  }, [id]);
+
+  const formatPrice = (price) => {
+    return Number(price || 0).toLocaleString(
+      "vi-VN",
+    );
+  };
+
+  const getImageUrl = (imageUrl) => {
+    if (!imageUrl) {
+      return "";
+    }
+
+    if (
+      imageUrl.startsWith("http://") ||
+      imageUrl.startsWith("https://")
+    ) {
+      return imageUrl;
+    }
+
+    return `http://localhost:8080/uploads/${imageUrl}`;
+  };
+
+  const decreaseQuantity = () => {
+    setQuantity((previous) =>
+      Math.max(1, previous - 1),
+    );
+  };
+
+  const increaseQuantity = () => {
+    if (!product) {
+      return;
+    }
+
+    setQuantity((previous) =>
+      Math.min(
+        product.stockQuantity || 1,
+        previous + 1,
+      ),
+    );
+  };
+
+  const handleAddToCart = async () => {
+    if (!isLoggedIn) {
+      navigate("/login");
+      return false;
+    }
+
+    if (!product?.stockQuantity) {
+      setError("Sản phẩm hiện đã hết hàng.");
+      return false;
+    }
+
+    try {
+      setAdding(true);
+      setError("");
+      setMessage("");
+
+      await addToCart(
+        product.id,
+        quantity,
+      );
+
+      setMessage(
+        `Đã thêm ${quantity} sản phẩm vào giỏ hàng.`,
+      );
+
+      return true;
+    } catch (err) {
+      console.error(
+        "Lỗi thêm sản phẩm vào giỏ:",
+        err,
+      );
+
+      setError(
+        err.response?.data?.message ||
+          "Không thể thêm sản phẩm vào giỏ hàng.",
+      );
+
+      return false;
+    } finally {
+      setAdding(false);
+    }
+  };
+
+  const handleBuyNow = async () => {
+    const added = await handleAddToCart();
+
+    if (added) {
+      navigate("/cart");
+    }
+  };
+
+  if (loading) {
+    return (
+      <main className="container product-detail-page">
+        <p>Đang tải thông tin sản phẩm...</p>
+      </main>
+    );
+  }
+
+  if (error && !product) {
+    return (
+      <main className="container product-detail-page">
+        <div className="form-message error-message">
+          {error}
+        </div>
+
+        <Link
+          to="/products"
+          className="product-detail-back"
+        >
+          Quay lại danh sách sản phẩm
+        </Link>
+      </main>
+    );
+  }
+
+  if (!product) {
+    return null;
+  }
+
+  const outOfStock =
+    Number(product.stockQuantity || 0) <= 0;
+
+  return (
+    <main className="container product-detail-page">
+      <div className="product-detail-breadcrumb">
+        <Link to="/">Trang chủ</Link>
+        <span>/</span>
+        <Link to="/products">Sản phẩm</Link>
+        <span>/</span>
+        <strong>{product.name}</strong>
+      </div>
+
+      {message && (
+        <div className="form-message success-message">
+          {message}
+        </div>
+      )}
+
+      {error && (
+        <div className="form-message error-message">
+          {error}
+        </div>
+      )}
+
+      <section className="product-detail-layout">
+        <div className="product-detail-image">
+          {product.imageUrl ? (
+            <img
+              src={getImageUrl(product.imageUrl)}
+              alt={product.name}
+            />
+          ) : (
+            <span>🍰</span>
+          )}
+        </div>
+
+        <div className="product-detail-information">
+          <p className="product-detail-category">
+            {product.categoryName ||
+              product.category?.name ||
+              "Sản phẩm SweetShop"}
+          </p>
+
+          <h1>{product.name}</h1>
+
+          <div className="product-detail-price">
+            {formatPrice(product.price)} đ
+          </div>
+
+          <div className="product-detail-stock">
+            <span>Tình trạng:</span>
+
+            <strong
+              className={
+                outOfStock
+                  ? "out-of-stock"
+                  : "in-stock"
+              }
+            >
+              {outOfStock
+                ? "Hết hàng"
+                : `Còn ${product.stockQuantity} sản phẩm`}
+            </strong>
+          </div>
+
+          <div className="product-detail-description">
+            <h3>Mô tả sản phẩm</h3>
+
+            <p>
+              {product.description ||
+                "Sản phẩm thơm ngon được chuẩn bị tại SweetShop."}
+            </p>
+          </div>
+
+          {!outOfStock && (
+            <div className="product-detail-quantity">
+              <span>Số lượng</span>
+
+              <div className="quantity-control">
+                <button
+                  type="button"
+                  onClick={decreaseQuantity}
+                  disabled={quantity <= 1}
+                >
+                  −
+                </button>
+
+                <input
+                  type="number"
+                  min="1"
+                  max={product.stockQuantity}
+                  value={quantity}
+                  onChange={(event) => {
+                    const value = Number(
+                      event.target.value,
+                    );
+
+                    setQuantity(
+                      Math.max(
+                        1,
+                        Math.min(
+                          product.stockQuantity,
+                          value || 1,
+                        ),
+                      ),
+                    );
+                  }}
+                />
+
+                <button
+                  type="button"
+                  onClick={increaseQuantity}
+                  disabled={
+                    quantity >=
+                    product.stockQuantity
+                  }
+                >
+                  +
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className="product-detail-actions">
+            <button
+              type="button"
+              className="detail-add-cart-button"
+              disabled={adding || outOfStock}
+              onClick={handleAddToCart}
+            >
+              {adding
+                ? "Đang thêm..."
+                : "Thêm vào giỏ"}
+            </button>
+
+            <button
+              type="button"
+              className="detail-buy-now-button"
+              disabled={adding || outOfStock}
+              onClick={handleBuyNow}
+            >
+              Mua ngay
+            </button>
+          </div>
+
+          <Link
+            to="/products"
+            className="product-detail-back"
+          >
+            ← Tiếp tục xem sản phẩm
+          </Link>
+        </div>
+      </section>
+    </main>
+  );
+}
+

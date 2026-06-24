@@ -14,7 +14,11 @@ export default function OrderDetail() {
 
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [cancelling, setCancelling] =
+    useState(false);
+
   const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
 
   useEffect(() => {
     const loadOrder = async () => {
@@ -59,9 +63,35 @@ export default function OrderDetail() {
   };
 
   const formatDate = (dateValue) => {
+    if (!dateValue) {
+      return "";
+    }
+
     return new Date(dateValue).toLocaleString(
       "vi-VN",
     );
+  };
+
+  const getStatusText = (status) => {
+    switch (status) {
+      case "PENDING":
+        return "Chờ xác nhận";
+
+      case "CONFIRMED":
+        return "Đã xác nhận";
+
+      case "SHIPPING":
+        return "Đang giao hàng";
+
+      case "COMPLETED":
+        return "Đã hoàn thành";
+
+      case "CANCELLED":
+        return "Đã hủy";
+
+      default:
+        return status;
+    }
   };
 
   const getImageUrl = (imageUrl) => {
@@ -79,6 +109,45 @@ export default function OrderDetail() {
     return `http://localhost:8080/uploads/${imageUrl}`;
   };
 
+  const handleCancelOrder = async () => {
+    const confirmed = window.confirm(
+      `Bạn có chắc muốn hủy đơn hàng #${order.orderId} không?`,
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    try {
+      setCancelling(true);
+      setError("");
+      setMessage("");
+
+      const updatedOrder =
+        await orderService.cancelMyOrder(
+          order.orderId,
+        );
+
+      setOrder(updatedOrder);
+
+      setMessage(
+        `Đã hủy đơn hàng #${order.orderId} thành công.`,
+      );
+    } catch (err) {
+      console.error(
+        "Lỗi hủy đơn hàng:",
+        err,
+      );
+
+      setError(
+        err.response?.data?.message ||
+          "Không thể hủy đơn hàng.",
+      );
+    } finally {
+      setCancelling(false);
+    }
+  };
+
   if (loading) {
     return (
       <main className="container order-detail-page">
@@ -89,11 +158,11 @@ export default function OrderDetail() {
     );
   }
 
-  if (error || !order) {
+  if (error && !order) {
     return (
       <main className="container order-detail-page">
         <p className="form-message error-message">
-          {error || "Không tìm thấy đơn hàng."}
+          {error}
         </p>
 
         <Link
@@ -104,6 +173,10 @@ export default function OrderDetail() {
         </Link>
       </main>
     );
+  }
+
+  if (!order) {
+    return null;
   }
 
   return (
@@ -127,6 +200,18 @@ export default function OrderDetail() {
           Quay lại
         </Link>
       </div>
+
+      {message && (
+        <p className="form-message success-message">
+          {message}
+        </p>
+      )}
+
+      {error && (
+        <p className="form-message error-message">
+          {error}
+        </p>
+      )}
 
       <div className="order-detail-layout">
         <section className="order-detail-products">
@@ -175,6 +260,7 @@ export default function OrderDetail() {
 
           <div className="order-summary-line">
             <span>Người nhận</span>
+
             <strong>
               {order.customerName}
             </strong>
@@ -182,25 +268,44 @@ export default function OrderDetail() {
 
           <div className="order-summary-line">
             <span>Số điện thoại</span>
+
             <strong>{order.phone}</strong>
           </div>
 
           <div className="order-summary-line address">
             <span>Địa chỉ</span>
+
             <strong>{order.address}</strong>
           </div>
 
           <div className="order-summary-line">
             <span>Trạng thái</span>
-            <strong>{order.status}</strong>
+
+            <strong>
+              {getStatusText(order.status)}
+            </strong>
           </div>
 
           <div className="order-summary-line total">
             <span>Tổng thanh toán</span>
+
             <strong>
               {formatPrice(order.totalAmount)} đ
             </strong>
           </div>
+
+          {order.status === "PENDING" && (
+            <button
+              type="button"
+              className="cancel-order-detail-button"
+              disabled={cancelling}
+              onClick={handleCancelOrder}
+            >
+              {cancelling
+                ? "Đang hủy..."
+                : "Hủy đơn hàng"}
+            </button>
+          )}
         </aside>
       </div>
     </main>

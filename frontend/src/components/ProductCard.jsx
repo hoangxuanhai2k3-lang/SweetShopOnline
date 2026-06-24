@@ -1,5 +1,8 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import {
+  Link,
+  useNavigate,
+} from "react-router-dom";
 
 import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
@@ -14,15 +17,42 @@ export default function ProductCard({ product }) {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
+  const stockQuantity = Number(
+    product.stockQuantity || 0,
+  );
+
+  const outOfStock = stockQuantity <= 0;
+
   const formatPrice = (price) => {
     return Number(price || 0).toLocaleString(
       "vi-VN",
     );
   };
 
+  const getImageUrl = (imageUrl) => {
+    if (!imageUrl) {
+      return "";
+    }
+
+    if (
+      imageUrl.startsWith("http://") ||
+      imageUrl.startsWith("https://")
+    ) {
+      return imageUrl;
+    }
+
+    return `http://localhost:8080/uploads/${imageUrl}`;
+  };
+
   const handleAddToCart = async () => {
     if (!isLoggedIn) {
       navigate("/login");
+      return;
+    }
+
+    if (outOfStock) {
+      setMessage("");
+      setError("Sản phẩm hiện đã hết hàng.");
       return;
     }
 
@@ -35,7 +65,10 @@ export default function ProductCard({ product }) {
 
       setMessage("Đã thêm vào giỏ hàng.");
     } catch (err) {
-      console.error("Lỗi thêm giỏ hàng:", err);
+      console.error(
+        "Lỗi thêm giỏ hàng:",
+        err,
+      );
 
       setError(
         err.response?.data?.message ||
@@ -46,12 +79,16 @@ export default function ProductCard({ product }) {
     }
   };
 
+  const handleBuyNow = () => {
+    navigate(`/products/${product.id}`);
+  };
+
   return (
     <article className="card product-card">
       <div className="card-img">
         {product.imageUrl ? (
           <img
-            src={`http://localhost:8080/uploads/${product.imageUrl}`}
+            src={getImageUrl(product.imageUrl)}
             alt={product.name}
             onError={(event) => {
               event.currentTarget.style.display =
@@ -68,6 +105,7 @@ export default function ProductCard({ product }) {
       <div className="product-card-body">
         <p className="product-category">
           {product.category?.name ||
+            product.categoryName ||
             "Chưa có danh mục"}
         </p>
 
@@ -79,8 +117,9 @@ export default function ProductCard({ product }) {
         </p>
 
         <p className="product-stock">
-          Còn lại: {product.stockQuantity ?? 0} sản
-          phẩm
+          {outOfStock
+            ? "Sản phẩm đã hết hàng"
+            : `Còn lại: ${stockQuantity} sản phẩm`}
         </p>
 
         {message && (
@@ -104,20 +143,37 @@ export default function ProductCard({ product }) {
             type="button"
             className="btn"
             onClick={handleAddToCart}
-            disabled={
-              adding ||
-              !product.stockQuantity ||
-              product.stockQuantity <= 0
-            }
+            disabled={adding || outOfStock}
           >
             {adding
               ? "Đang thêm..."
-              : product.stockQuantity > 0
-                ? "Thêm vào giỏ"
-                : "Hết hàng"}
+              : outOfStock
+                ? "Hết hàng"
+                : "Thêm vào giỏ"}
+          </button>
+        </div>
+
+        <div className="product-card-actions">
+          <Link
+            to={`/products/${product.id}`}
+            className="product-detail-button"
+          >
+            Xem chi tiết
+          </Link>
+
+          <button
+            type="button"
+            className="product-buy-button"
+            disabled={outOfStock}
+            onClick={handleBuyNow}
+          >
+            {outOfStock
+              ? "Hết hàng"
+              : "Mua ngay"}
           </button>
         </div>
       </div>
     </article>
   );
 }
+
