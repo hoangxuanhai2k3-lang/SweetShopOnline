@@ -1,8 +1,9 @@
-
 import { Route, Routes } from "react-router-dom";
 
-import Header from "./components/Header";
-import Footer from "./components/Footer";
+// ================= LAYOUT =================
+
+import ClientLayout from "./layouts/ClientLayout";
+import AdminLayout from "./layouts/AdminLayout";
 
 // ================= ROUTE BẢO VỆ =================
 
@@ -24,6 +25,7 @@ import OrderDetail from "./pages/client/OrderDetail";
 
 import Contact from "./pages/client/Contact";
 import Profile from "./pages/client/Profile";
+import StoreSystem from "./pages/client/StoreSystem";
 
 // ================= ĐĂNG NHẬP, ĐĂNG KÝ =================
 
@@ -43,47 +45,36 @@ import AdminOrders from "./pages/admin/AdminOrders";
 import AdminUsers from "./pages/admin/AdminUsers";
 import AdminContacts from "./pages/admin/AdminContacts";
 
+// ================= TRANG 404 =================
+
 import NotFound from "./pages/NotFound";
 
 export default function App() {
   return (
-    <>
-      <Header />
+    <Routes>
+      {/* =================================================
+          KHU VỰC KHÁCH HÀNG
+          Có Header và Footer riêng
+          ================================================= */}
 
-      <Routes>
+      <Route element={<ClientLayout />}>
         {/* ================= TRANG CÔNG KHAI ================= */}
 
-        <Route
-          path="/"
-          element={<Home />}
-        />
+        <Route path="/" element={<Home />} />
 
-        <Route
-          path="/products"
-          element={<ProductList />}
-        />
+        <Route path="/products" element={<ProductList />} />
 
-        <Route
-          path="/products/:id"
-          element={<ProductDetail />}
-        />
+        <Route path="/products/:id" element={<ProductDetail />} />
 
-        <Route
-          path="/contact"
-          element={<Contact />}
-        />
+        <Route path="/contact" element={<Contact />} />
+
+        <Route path="/stores" element={<StoreSystem />} />
 
         {/* ================= ĐĂNG NHẬP, ĐĂNG KÝ ================= */}
 
-        <Route
-          path="/login"
-          element={<Login />}
-        />
+        <Route path="/login" element={<Login />} />
 
-        <Route
-          path="/register"
-          element={<Register />}
-        />
+        <Route path="/register" element={<Register />} />
 
         {/* ================= PHẢI ĐĂNG NHẬP ================= */}
 
@@ -141,88 +132,69 @@ export default function App() {
           }
         />
 
-        {/* ================= TRANG QUẢN TRỊ ================= */}
+        {/* ================= 404 TRANG KHÁCH ================= */}
 
-        <Route
-          path="/admin"
-          element={
-            <AdminRoute>
-              <Dashboard />
-            </AdminRoute>
-          }
-        />
+        <Route path="*" element={<NotFound />} />
+      </Route>
 
-        <Route
-          path="/admin/products"
-          element={
-            <AdminRoute>
-              <ProductManagement />
-            </AdminRoute>
-          }
-        />
+      {/* =================================================
+          KHU VỰC ADMIN RIÊNG
+          Không dùng Header và Footer của khách
+          ================================================= */}
 
-        <Route
-          path="/admin/products/create"
-          element={
-            <AdminRoute>
-              <ProductCreate />
-            </AdminRoute>
-          }
-        />
+      <Route
+        path="/admin"
+        element={
+          <AdminRoute>
+            <AdminLayout />
+          </AdminRoute>
+        }
+      >
+        {/* /admin */}
 
-        <Route
-          path="/admin/products/edit/:id"
-          element={
-            <AdminRoute>
-              <ProductEdit />
-            </AdminRoute>
-          }
-        />
+        <Route index element={<Dashboard />} />
 
-        <Route
-          path="/admin/categories"
-          element={
-            <AdminRoute>
-              <CategoryManagement />
-            </AdminRoute>
-          }
-        />
+        {/* /admin/products */}
 
-        <Route
-          path="/admin/orders"
-          element={
-            <AdminRoute>
-              <AdminOrders />
-            </AdminRoute>
-          }
-        />
+        <Route path="products" element={<ProductManagement />} />
 
-        <Route
-          path="/admin/users"
-          element={
-            <AdminRoute>
-              <AdminUsers />
-            </AdminRoute>
-          }
-        />
+        {/* /admin/products/create */}
 
-        <Route
-          path="/admin/contacts"
-          element={
-            <AdminRoute>
-              <AdminContacts />
-            </AdminRoute>
-          }
-        />
+        <Route path="products/create" element={<ProductCreate />} />
+
+        {/* /admin/products/edit/:id */}
+
+        <Route path="products/edit/:id" element={<ProductEdit />} />
+
+        {/* /admin/categories */}
+
+        <Route path="categories" element={<CategoryManagement />} />
+
+        {/* /admin/orders */}
+
+        <Route path="orders" element={<AdminOrders />} />
+
+        {/* /admin/users */}
+
+        <Route path="users" element={<AdminUsers />} />
+
+        {/* /admin/contacts */}
+
+        <Route path="contacts" element={<AdminContacts />} />
+
+        {/* 404 riêng trong khu vực admin */}
 
         <Route
           path="*"
-          element={<NotFound />}
-        />
-      </Routes>
+          element={
+            <div className="admin-not-found">
+              <h2>Không tìm thấy trang quản trị</h2>
 
-      <Footer />
-    </>
+              <p>Đường dẫn quản trị bạn đang truy cập không tồn tại.</p>
+            </div>
+          }
+        />
+      </Route>
+    </Routes>
   );
 }
-

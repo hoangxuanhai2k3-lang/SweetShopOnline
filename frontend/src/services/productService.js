@@ -79,6 +79,22 @@ const productService = {
 
     return response.data;
   },
+  getProductsByCategory: async (categoryId) => {
+  const response = await api.get("/products");
+
+  const products = Array.isArray(response.data)
+    ? response.data
+    : response.data?.content || [];
+
+  return products.filter((product) => {
+    const productCategoryId =
+      product.category?.id ??
+      product.categoryId;
+
+    return Number(productCategoryId) ===
+      Number(categoryId);
+  });
+},
 };
 
 export default productService;
