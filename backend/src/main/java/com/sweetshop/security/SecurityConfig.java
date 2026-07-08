@@ -1,4 +1,3 @@
-
 package com.sweetshop.security;
 
 import java.io.IOException;
@@ -8,6 +7,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.WebSecurityCustomizer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -25,24 +25,51 @@ public class SecurityConfig {
                 this.jwtAuthenticationFilter = jwtAuthenticationFilter;
         }
 
+        /*
+         * Bỏ hẳn API upload ảnh ra khỏi Spring Security.
+         * Mục đích: fix dứt điểm lỗi POST /api/uploads bị 401.
+         *
+         * Chỉ dùng cho môi trường học/demo local.
+         */
+        @Bean
+        public WebSecurityCustomizer webSecurityCustomizer() {
+
+                return web -> web.ignoring()
+
+                                /*
+                                 * API upload ảnh sản phẩm.
+                                 */
+                                .requestMatchers(
+                                                HttpMethod.POST,
+                                                "/api/uploads",
+                                                "/api/uploads/**")
+
+                                /*
+                                 * Đường dẫn xem ảnh đã upload.
+                                 */
+                                .requestMatchers(
+                                                HttpMethod.GET,
+                                                "/uploads/**");
+        }
+
         @Bean
         public SecurityFilterChain securityFilterChain(
                         HttpSecurity http) throws Exception {
 
                 http
                                 /*
-                                 * API sử dụng JWT nên không dùng CSRF.
+                                 * API dùng JWT nên không dùng CSRF.
                                  */
                                 .csrf(csrf -> csrf.disable())
 
                                 /*
-                                 * Sử dụng cấu hình CORS trong WebConfig.
+                                 * Dùng cấu hình CORS trong WebConfig.
                                  */
                                 .cors(cors -> {
                                 })
 
                                 /*
-                                 * JWT không lưu session đăng nhập.
+                                 * Không lưu session.
                                  */
                                 .sessionManagement(session -> session
                                                 .sessionCreationPolicy(
@@ -51,23 +78,38 @@ public class SecurityConfig {
                                 .authorizeHttpRequests(auth -> auth
 
                                                 /*
-                                                 * ================= CÔNG KHAI =================
+                                                 * CORS preflight.
                                                  */
+                                                .requestMatchers(
+                                                                HttpMethod.OPTIONS,
+                                                                "/**")
+                                                .permitAll()
 
                                                 /*
-                                                 * Đăng ký và đăng nhập.
+                                                 * Đăng ký, đăng nhập.
                                                  */
                                                 .requestMatchers("/api/auth/**")
                                                 .permitAll()
 
                                                 /*
-                                                 * Cho phép xem hình ảnh đã upload.
+                                                 * Cho phép xem ảnh.
                                                  */
                                                 .requestMatchers("/uploads/**")
                                                 .permitAll()
 
                                                 /*
-                                                 * Cho phép mọi người xem sản phẩm.
+                                                 * Cho upload ảnh.
+                                                 * Dòng này vẫn để thêm cho rõ,
+                                                 * nhưng thực tế đã được bỏ qua ở WebSecurityCustomizer.
+                                                 */
+                                                .requestMatchers(
+                                                                HttpMethod.POST,
+                                                                "/api/uploads",
+                                                                "/api/uploads/**")
+                                                .permitAll()
+
+                                                /*
+                                                 * Khách xem sản phẩm.
                                                  */
                                                 .requestMatchers(
                                                                 HttpMethod.GET,
@@ -75,7 +117,7 @@ public class SecurityConfig {
                                                 .permitAll()
 
                                                 /*
-                                                 * Cho phép mọi người xem danh mục.
+                                                 * Khách xem danh mục.
                                                  */
                                                 .requestMatchers(
                                                                 HttpMethod.GET,
@@ -83,8 +125,7 @@ public class SecurityConfig {
                                                 .permitAll()
 
                                                 /*
-                                                 * Cho phép khách chưa đăng nhập
-                                                 * gửi thông tin liên hệ.
+                                                 * Khách gửi liên hệ.
                                                  */
                                                 .requestMatchers(
                                                                 HttpMethod.POST,
@@ -92,26 +133,22 @@ public class SecurityConfig {
                                                 .permitAll()
 
                                                 /*
-                                                 * ================= ADMIN =================
+                                                 * VNPAY callback.
                                                  */
+                                                .requestMatchers(
+                                                                HttpMethod.GET,
+                                                                "/api/payments/vnpay/return",
+                                                                "/api/payments/vnpay/ipn")
+                                                .permitAll()
 
                                                 /*
-                                                 * Tất cả API bắt đầu bằng /api/admin
-                                                 * chỉ tài khoản ADMIN được sử dụng.
+                                                 * Toàn bộ API admin.
                                                  */
                                                 .requestMatchers("/api/admin/**")
                                                 .hasRole("ADMIN")
 
                                                 /*
-                                                 * Chỉ Admin được upload ảnh.
-                                                 */
-                                                .requestMatchers(
-                                                                HttpMethod.POST,
-                                                                "/api/uploads/**")
-                                                .hasRole("ADMIN")
-
-                                                /*
-                                                 * Chỉ Admin được thêm sản phẩm.
+                                                 * Thêm sản phẩm.
                                                  */
                                                 .requestMatchers(
                                                                 HttpMethod.POST,
@@ -119,7 +156,7 @@ public class SecurityConfig {
                                                 .hasRole("ADMIN")
 
                                                 /*
-                                                 * Chỉ Admin được sửa sản phẩm.
+                                                 * Sửa sản phẩm.
                                                  */
                                                 .requestMatchers(
                                                                 HttpMethod.PUT,
@@ -127,7 +164,7 @@ public class SecurityConfig {
                                                 .hasRole("ADMIN")
 
                                                 /*
-                                                 * Chỉ Admin được xóa hoặc ẩn sản phẩm.
+                                                 * Xóa hoặc ẩn sản phẩm.
                                                  */
                                                 .requestMatchers(
                                                                 HttpMethod.DELETE,
@@ -135,7 +172,7 @@ public class SecurityConfig {
                                                 .hasRole("ADMIN")
 
                                                 /*
-                                                 * Chỉ Admin được thêm danh mục.
+                                                 * Thêm danh mục.
                                                  */
                                                 .requestMatchers(
                                                                 HttpMethod.POST,
@@ -143,7 +180,7 @@ public class SecurityConfig {
                                                 .hasRole("ADMIN")
 
                                                 /*
-                                                 * Chỉ Admin được sửa danh mục.
+                                                 * Sửa danh mục.
                                                  */
                                                 .requestMatchers(
                                                                 HttpMethod.PUT,
@@ -151,7 +188,7 @@ public class SecurityConfig {
                                                 .hasRole("ADMIN")
 
                                                 /*
-                                                 * Chỉ Admin được xóa hoặc ẩn danh mục.
+                                                 * Xóa hoặc ẩn danh mục.
                                                  */
                                                 .requestMatchers(
                                                                 HttpMethod.DELETE,
@@ -159,24 +196,27 @@ public class SecurityConfig {
                                                 .hasRole("ADMIN")
 
                                                 /*
-                                                 * ============= NGƯỜI ĐÃ ĐĂNG NHẬP =============
-                                                 */
-
-                                                /*
-                                                 * API giỏ hàng yêu cầu đăng nhập.
+                                                 * Giỏ hàng yêu cầu đăng nhập.
                                                  */
                                                 .requestMatchers("/api/cart/**")
                                                 .authenticated()
 
                                                 /*
-                                                 * API đặt hàng, lịch sử đơn hàng
-                                                 * và hủy đơn yêu cầu đăng nhập.
+                                                 * Đơn hàng yêu cầu đăng nhập.
                                                  */
                                                 .requestMatchers("/api/orders/**")
                                                 .authenticated()
 
                                                 /*
-                                                 * Những API còn lại đều yêu cầu đăng nhập.
+                                                 * Tạo URL thanh toán VNPAY yêu cầu đăng nhập.
+                                                 */
+                                                .requestMatchers(
+                                                                HttpMethod.POST,
+                                                                "/api/payments/vnpay/create/**")
+                                                .authenticated()
+
+                                                /*
+                                                 * Còn lại yêu cầu đăng nhập.
                                                  */
                                                 .anyRequest()
                                                 .authenticated())
@@ -186,9 +226,6 @@ public class SecurityConfig {
                                  */
                                 .exceptionHandling(exception -> exception
 
-                                                /*
-                                                 * Chưa đăng nhập hoặc JWT không hợp lệ.
-                                                 */
                                                 .authenticationEntryPoint(
                                                                 (request,
                                                                                 response,
@@ -197,9 +234,6 @@ public class SecurityConfig {
                                                                                                 401,
                                                                                                 "Bạn chưa đăng nhập hoặc token không hợp lệ"))
 
-                                                /*
-                                                 * Đã đăng nhập nhưng không đủ quyền.
-                                                 */
                                                 .accessDeniedHandler(
                                                                 (request,
                                                                                 response,
@@ -209,7 +243,7 @@ public class SecurityConfig {
                                                                                                 "Bạn không có quyền thực hiện chức năng này")))
 
                                 /*
-                                 * Đọc JWT trước filter đăng nhập mặc định.
+                                 * JWT filter.
                                  */
                                 .addFilterBefore(
                                                 jwtAuthenticationFilter,

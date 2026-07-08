@@ -6771,3 +6771,465 @@ span.cancelled {
     grid-template-columns: 1fr;
   }
 }
+/* =========================================================
+   CHECKOUT VÀ PHƯƠNG THỨC VNPAY
+   ========================================================= */
+
+.checkout-eyebrow {
+  display: inline-block;
+  margin-bottom: 7px;
+  color: #bd6f1b;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+}
+
+.checkout-form-section {
+  padding-bottom: 25px;
+  margin-bottom: 25px;
+  border-bottom: 1px solid #e5e8eb;
+}
+
+.checkout-form-section:last-of-type {
+  padding-bottom: 0;
+  margin-bottom: 25px;
+  border-bottom: 0;
+}
+
+.checkout-section-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  margin-bottom: 21px;
+}
+
+.checkout-section-heading > span {
+  display: flex;
+  flex: 0 0 36px;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+  background: #08294f;
+  border-radius: 50%;
+}
+
+.checkout-section-heading h3 {
+  margin: 0 0 5px;
+  color: #08294f;
+  font-size: 19px;
+}
+
+.checkout-section-heading p {
+  margin: 0;
+  color: #7e8790;
+  font-size: 12px;
+}
+
+.payment-method-options {
+  display: grid;
+  gap: 13px;
+}
+
+.payment-option {
+  position: relative;
+  display: grid;
+  grid-template-columns:
+    auto 65px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 13px;
+  min-height: 91px;
+  padding: 15px 17px;
+  cursor: pointer;
+  background: #ffffff;
+  border: 1px solid #dde3e8;
+  border-radius: 12px;
+  transition:
+    transform 0.2s ease,
+    border-color 0.2s ease,
+    background 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.payment-option:hover {
+  transform: translateY(-2px);
+  border-color: #dca34c;
+  box-shadow:
+    0 8px 20px rgba(8, 41, 79, 0.07);
+}
+
+.payment-option.selected {
+  background: #fff9ee;
+  border-color: #e6a440;
+  box-shadow:
+    0 0 0 3px rgba(230, 164, 64, 0.12);
+}
+
+.payment-option input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: #08294f;
+}
+
+.payment-option-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 61px;
+  height: 46px;
+  font-size: 11px;
+  font-weight: 900;
+  border-radius: 9px;
+}
+
+.payment-option-icon.cod {
+  color: #08294f;
+  background: #e8eff6;
+}
+
+.payment-option-icon.vnpay {
+  color: #ffffff;
+  background:
+    linear-gradient(
+      135deg,
+      #0765b2 0%,
+      #075197 48%,
+      #df2c38 49%,
+      #c91e2b 100%
+    );
+}
+
+.payment-option-content {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.payment-option-content strong {
+  color: #08294f;
+  font-size: 14px;
+}
+
+.payment-option-content small {
+  color: #747d87;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.payment-option-check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 25px;
+  height: 25px;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 900;
+  opacity: 0;
+  background: #279165;
+  border-radius: 50%;
+  transform: scale(0.7);
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
+}
+
+.payment-option.selected
+.payment-option-check {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.vnpay-notice {
+  padding: 14px 16px;
+  margin-top: 14px;
+  color: #31516f;
+  background: #edf5fc;
+  border: 1px solid #c9dfef;
+  border-radius: 9px;
+}
+
+.vnpay-notice strong {
+  display: block;
+  margin-bottom: 5px;
+  color: #0b4f85;
+  font-size: 13px;
+}
+
+.vnpay-notice p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.checkout-summary-heading {
+  margin-bottom: 18px;
+}
+
+.checkout-summary-heading > span {
+  display: block;
+  margin-bottom: 5px;
+  color: #bd6f1b;
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 1.4px;
+}
+
+.checkout-summary-heading h3 {
+  margin: 0;
+  color: #08294f;
+}
+
+.checkout-payment-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 14px;
+  margin-top: 17px;
+  background: #f2f5f8;
+  border-radius: 9px;
+}
+
+.checkout-payment-summary span {
+  color: #68727d;
+  font-size: 12px;
+}
+
+.checkout-payment-summary strong {
+  color: #08294f;
+  font-size: 12px;
+}
+
+@media (max-width: 600px) {
+  .payment-option {
+    grid-template-columns:
+      auto 50px minmax(0, 1fr);
+    padding: 13px;
+  }
+
+  .payment-option-icon {
+    width: 48px;
+  }
+
+  .payment-option-check {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+  }
+
+  .checkout-payment-summary {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+/* =========================================================
+   TRANG KẾT QUẢ THANH TOÁN VNPAY
+   ========================================================= */
+
+.payment-result-page {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 620px;
+  padding-top: 55px;
+  padding-bottom: 75px;
+}
+
+.payment-result-card {
+  width: 100%;
+  max-width: 680px;
+  padding: 48px 38px;
+  text-align: center;
+  background: #ffffff;
+  border: 1px solid #e1e5e9;
+  border-radius: 20px;
+  box-shadow:
+    0 16px 45px rgba(8, 41, 79, 0.1);
+}
+
+.payment-result-card.success {
+  border-top: 5px solid #279165;
+}
+
+.payment-result-card.failed {
+  border-top: 5px solid #d04b4b;
+}
+
+.payment-result-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 82px;
+  height: 82px;
+  margin: 0 auto 22px;
+  color: #ffffff;
+  font-size: 40px;
+  font-weight: 900;
+  border-radius: 50%;
+}
+
+.payment-result-card.success
+.payment-result-icon {
+  background:
+    linear-gradient(
+      135deg,
+      #2c9c6c,
+      #56bd8c
+    );
+}
+
+.payment-result-card.failed
+.payment-result-icon {
+  background:
+    linear-gradient(
+      135deg,
+      #c93f3f,
+      #e46b6b
+    );
+}
+
+.payment-result-label {
+  display: inline-block;
+  margin-bottom: 10px;
+  color: #bb721e;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+}
+
+.payment-result-card h1 {
+  margin: 0 0 14px;
+  color: #08294f;
+  font-size: 31px;
+}
+
+.payment-result-message {
+  max-width: 520px;
+  margin: 0 auto;
+  color: #68717b;
+  line-height: 1.7;
+}
+
+.payment-result-order {
+  display: inline-block;
+  padding: 11px 18px;
+  margin-top: 23px;
+  color: #08294f;
+  background: #f1f5f8;
+  border-radius: 9px;
+}
+
+.payment-result-success-note,
+.payment-result-failed-note {
+  padding: 15px 18px;
+  margin-top: 22px;
+  text-align: left;
+  border-radius: 10px;
+}
+
+.payment-result-success-note {
+  color: #246a4b;
+  background: #eaf7f0;
+  border: 1px solid #c5e8d5;
+}
+
+.payment-result-failed-note {
+  color: #9a3434;
+  background: #fff0f0;
+  border: 1px solid #edc7c7;
+}
+
+.payment-result-success-note strong,
+.payment-result-failed-note strong {
+  display: block;
+  margin-bottom: 5px;
+}
+
+.payment-result-success-note p,
+.payment-result-failed-note p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.payment-result-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 30px;
+}
+
+.payment-result-primary,
+.payment-result-secondary,
+.payment-result-home {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 45px;
+  padding: 0 19px;
+  font-weight: 800;
+  text-decoration: none;
+  border-radius: 8px;
+}
+
+.payment-result-primary {
+  color: #ffffff;
+  background: #08294f;
+}
+
+.payment-result-primary:hover {
+  background: #123f70;
+}
+
+.payment-result-secondary {
+  color: #08294f;
+  background: #ffc66e;
+}
+
+.payment-result-secondary:hover {
+  background: #f1b651;
+}
+
+.payment-result-home {
+  color: #586574;
+  background: #eef2f5;
+}
+
+.payment-result-home:hover {
+  background: #e1e7ec;
+}
+
+@media (max-width: 600px) {
+  .payment-result-page {
+    min-height: 520px;
+    padding: 35px 14px 55px;
+  }
+
+  .payment-result-card {
+    padding: 38px 20px;
+  }
+
+  .payment-result-card h1 {
+    font-size: 25px;
+  }
+
+  .payment-result-actions {
+    flex-direction: column;
+  }
+
+  .payment-result-primary,
+  .payment-result-secondary,
+  .payment-result-home {
+    width: 100%;
+  }
+}

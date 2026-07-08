@@ -20,10 +20,11 @@ public class CreateContactRequest {
     @Size(max = 150, message = "Email không được vượt quá 150 ký tự")
     private String email;
 
+    @NotBlank(message = "Số điện thoại không được để trống")
     @Size(max = 20, message = "Số điện thoại không được vượt quá 20 ký tự")
     private String phone;
 
     @NotBlank(message = "Nội dung liên hệ không được để trống")
-    @Size(min = 10, max = 2000, message = "Nội dung phải từ 10 đến 2000 ký tự")
+    @Size(max = 2000, message = "Nội dung liên hệ không được vượt quá 2000 ký tự")
     private String message;
 }

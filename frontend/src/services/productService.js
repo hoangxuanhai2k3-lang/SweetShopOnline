@@ -1,39 +1,49 @@
-
 import api from "./api";
 
+const normalizeText = (value) => {
+  return String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+};
+
+const normalizeUploadResponse = (data) => {
+  if (typeof data === "string") {
+    return data;
+  }
+
+  return (
+    data?.fileName ||
+    data?.filename ||
+    data?.imageUrl ||
+    data?.url ||
+    data?.path ||
+    ""
+  );
+};
+
 const productService = {
-  /*
-   * Lấy toàn bộ sản phẩm đang được hiển thị
-   * cho trang khách hàng.
-   */
-  getAllActiveProducts: async (params = {}) => {
-    const response = await api.get(
-      "/products",
-      {
-        params,
-      },
-    );
-
+  getActiveProducts: async () => {
+    const response = await api.get("/products");
     return response.data;
   },
 
-  /*
-   * Giữ thêm hàm này để các trang khác vẫn dùng được.
-   */
-  getAllProducts: async (params = {}) => {
-    const response = await api.get(
-      "/products",
-      {
-        params,
-      },
-    );
-
+  getAllActiveProducts: async () => {
+    const response = await api.get("/products");
     return response.data;
   },
 
-  /*
-   * Lấy chi tiết sản phẩm theo ID.
-   */
+  getProducts: async () => {
+    const response = await api.get("/products");
+    return response.data;
+  },
+
+  getAllProducts: async () => {
+    const response = await api.get("/products");
+    return response.data;
+  },
+
   getProductById: async (productId) => {
     const response = await api.get(
       `/products/${productId}`,
@@ -42,9 +52,78 @@ const productService = {
     return response.data;
   },
 
-  /*
-   * Admin thêm sản phẩm.
-   */
+  getProductDetail: async (productId) => {
+    const response = await api.get(
+      `/products/${productId}`,
+    );
+
+    return response.data;
+  },
+
+  searchProducts: async (keyword) => {
+    const products =
+      await productService.getActiveProducts();
+
+    const searchValue = normalizeText(keyword);
+
+    if (!searchValue) {
+      return products;
+    }
+
+    return products.filter((product) => {
+      const productName = normalizeText(product.name);
+      const productDescription = normalizeText(
+        product.description,
+      );
+      const categoryName = normalizeText(
+        product.category?.name ||
+          product.categoryName,
+      );
+
+      return (
+        productName.includes(searchValue) ||
+        productDescription.includes(searchValue) ||
+        categoryName.includes(searchValue)
+      );
+    });
+  },
+
+  getProductsByCategory: async (categoryValue) => {
+    const products =
+      await productService.getActiveProducts();
+
+    if (
+      !categoryValue ||
+      categoryValue === "all" ||
+      categoryValue === "Tất cả"
+    ) {
+      return products;
+    }
+
+    const selectedId = Number(categoryValue);
+    const selectedName =
+      normalizeText(categoryValue);
+
+    return products.filter((product) => {
+      const productCategoryId = Number(
+        product.category?.id ||
+          product.categoryId,
+      );
+
+      const productCategoryName =
+        normalizeText(
+          product.category?.name ||
+            product.categoryName,
+        );
+
+      if (!Number.isNaN(selectedId)) {
+        return productCategoryId === selectedId;
+      }
+
+      return productCategoryName === selectedName;
+    });
+  },
+
   createProduct: async (productData) => {
     const response = await api.post(
       "/products",
@@ -54,13 +133,7 @@ const productService = {
     return response.data;
   },
 
-  /*
-   * Admin cập nhật sản phẩm.
-   */
-  updateProduct: async (
-    productId,
-    productData,
-  ) => {
+  updateProduct: async (productId, productData) => {
     const response = await api.put(
       `/products/${productId}`,
       productData,
@@ -69,9 +142,6 @@ const productService = {
     return response.data;
   },
 
-  /*
-   * Admin xóa hoặc ẩn sản phẩm.
-   */
   deleteProduct: async (productId) => {
     const response = await api.delete(
       `/products/${productId}`,
@@ -79,23 +149,19 @@ const productService = {
 
     return response.data;
   },
-  getProductsByCategory: async (categoryId) => {
-  const response = await api.get("/products");
 
-  const products = Array.isArray(response.data)
-    ? response.data
-    : response.data?.content || [];
+  uploadProductImage: async (file) => {
+    const formData = new FormData();
 
-  return products.filter((product) => {
-    const productCategoryId =
-      product.category?.id ??
-      product.categoryId;
+    formData.append("file", file);
 
-    return Number(productCategoryId) ===
-      Number(categoryId);
-  });
-},
+    const response = await api.post(
+      "/uploads",
+      formData,
+    );
+
+    return normalizeUploadResponse(response.data);
+  },
 };
 
 export default productService;
-

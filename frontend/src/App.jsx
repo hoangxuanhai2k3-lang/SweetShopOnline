@@ -22,6 +22,7 @@ import Checkout from "./pages/client/Checkout";
 import OrderSuccess from "./pages/client/OrderSuccess";
 import MyOrders from "./pages/client/MyOrders";
 import OrderDetail from "./pages/client/OrderDetail";
+import PaymentResult from "./pages/client/PaymentResult";
 
 import Contact from "./pages/client/Contact";
 import Profile from "./pages/client/Profile";
@@ -60,21 +61,49 @@ export default function App() {
       <Route element={<ClientLayout />}>
         {/* ================= TRANG CÔNG KHAI ================= */}
 
-        <Route path="/" element={<Home />} />
+        <Route
+          path="/"
+          element={<Home />}
+        />
 
-        <Route path="/products" element={<ProductList />} />
+        <Route
+          path="/products"
+          element={<ProductList />}
+        />
 
-        <Route path="/products/:id" element={<ProductDetail />} />
+        <Route
+          path="/products/:id"
+          element={<ProductDetail />}
+        />
 
-        <Route path="/contact" element={<Contact />} />
+        <Route
+          path="/contact"
+          element={<Contact />}
+        />
 
-        <Route path="/stores" element={<StoreSystem />} />
+        <Route
+          path="/stores"
+          element={<StoreSystem />}
+        />
 
         {/* ================= ĐĂNG NHẬP, ĐĂNG KÝ ================= */}
 
-        <Route path="/login" element={<Login />} />
+        <Route
+          path="/login"
+          element={<Login />}
+        />
 
-        <Route path="/register" element={<Register />} />
+        <Route
+          path="/register"
+          element={<Register />}
+        />
+
+        {/* ================= KẾT QUẢ THANH TOÁN VNPAY ================= */}
+
+        <Route
+          path="/payment/result"
+          element={<PaymentResult />}
+        />
 
         {/* ================= PHẢI ĐĂNG NHẬP ================= */}
 
@@ -134,7 +163,10 @@ export default function App() {
 
         {/* ================= 404 TRANG KHÁCH ================= */}
 
-        <Route path="*" element={<NotFound />} />
+        <Route
+          path="*"
+          element={<NotFound />}
+        />
       </Route>
 
       {/* =================================================
@@ -152,35 +184,59 @@ export default function App() {
       >
         {/* /admin */}
 
-        <Route index element={<Dashboard />} />
+        <Route
+          index
+          element={<Dashboard />}
+        />
 
         {/* /admin/products */}
 
-        <Route path="products" element={<ProductManagement />} />
+        <Route
+          path="products"
+          element={<ProductManagement />}
+        />
 
         {/* /admin/products/create */}
 
-        <Route path="products/create" element={<ProductCreate />} />
+        <Route
+          path="products/create"
+          element={<ProductCreate />}
+        />
 
         {/* /admin/products/edit/:id */}
 
-        <Route path="products/edit/:id" element={<ProductEdit />} />
+        <Route
+          path="products/edit/:id"
+          element={<ProductEdit />}
+        />
 
         {/* /admin/categories */}
 
-        <Route path="categories" element={<CategoryManagement />} />
+        <Route
+          path="categories"
+          element={<CategoryManagement />}
+        />
 
         {/* /admin/orders */}
 
-        <Route path="orders" element={<AdminOrders />} />
+        <Route
+          path="orders"
+          element={<AdminOrders />}
+        />
 
         {/* /admin/users */}
 
-        <Route path="users" element={<AdminUsers />} />
+        <Route
+          path="users"
+          element={<AdminUsers />}
+        />
 
         {/* /admin/contacts */}
 
-        <Route path="contacts" element={<AdminContacts />} />
+        <Route
+          path="contacts"
+          element={<AdminContacts />}
+        />
 
         {/* 404 riêng trong khu vực admin */}
 
@@ -188,9 +244,14 @@ export default function App() {
           path="*"
           element={
             <div className="admin-not-found">
-              <h2>Không tìm thấy trang quản trị</h2>
+              <h2>
+                Không tìm thấy trang quản trị
+              </h2>
 
-              <p>Đường dẫn quản trị bạn đang truy cập không tồn tại.</p>
+              <p>
+                Đường dẫn quản trị bạn đang truy
+                cập không tồn tại.
+              </p>
             </div>
           }
         />

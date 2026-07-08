@@ -64,13 +64,17 @@ public class OrderService {
                         String email,
                         CreateOrderRequest request) {
 
-                User user = userRepository.findByEmail(email)
-                                .orElseThrow(() -> new RuntimeException(
-                                                "Không tìm thấy tài khoản"));
+                User user = userRepository
+                                .findByEmail(email)
+                                .orElseThrow(
+                                                () -> new RuntimeException(
+                                                                "Không tìm thấy tài khoản"));
 
-                Cart cart = cartRepository.findByUserEmail(email)
-                                .orElseThrow(() -> new RuntimeException(
-                                                "Không tìm thấy giỏ hàng"));
+                Cart cart = cartRepository
+                                .findByUserEmail(email)
+                                .orElseThrow(
+                                                () -> new RuntimeException(
+                                                                "Không tìm thấy giỏ hàng"));
 
                 List<CartItem> cartItems = cartItemRepository.findByCartId(
                                 cart.getId());
@@ -78,6 +82,25 @@ public class OrderService {
                 if (cartItems.isEmpty()) {
                         throw new RuntimeException(
                                         "Giỏ hàng đang trống");
+                }
+
+                /*
+                 * Lấy phương thức thanh toán.
+                 * Nếu frontend cũ chưa gửi thì mặc định COD.
+                 */
+                String paymentMethod = request.getPaymentMethod() == null
+                                || request.getPaymentMethod()
+                                                .isBlank()
+                                                                ? "COD"
+                                                                : request.getPaymentMethod()
+                                                                                .trim()
+                                                                                .toUpperCase();
+
+                if (!paymentMethod.equals("COD")
+                                && !paymentMethod.equals("VNPAY")) {
+
+                        throw new RuntimeException(
+                                        "Phương thức thanh toán không hợp lệ");
                 }
 
                 BigDecimal totalAmount = BigDecimal.ZERO;
@@ -89,55 +112,62 @@ public class OrderService {
 
                         Product product = cartItem.getProduct();
 
-                        if (!Boolean.TRUE.equals(product.getStatus())) {
+                        if (!Boolean.TRUE.equals(
+                                        product.getStatus())) {
+
                                 throw new RuntimeException(
                                                 "Sản phẩm "
                                                                 + product.getName()
                                                                 + " hiện không còn hoạt động");
                         }
 
-                        Integer stockQuantity = product.getStockQuantity() == null
+                        int stockQuantity = product.getStockQuantity() == null
                                         ? 0
                                         : product.getStockQuantity();
 
                         if (cartItem.getQuantity() > stockQuantity) {
+
                                 throw new RuntimeException(
                                                 "Sản phẩm "
                                                                 + product.getName()
                                                                 + " không đủ số lượng trong kho");
                         }
 
-                        BigDecimal subtotal = product.getPrice().multiply(
-                                        BigDecimal.valueOf(
-                                                        cartItem.getQuantity()));
+                        BigDecimal subtotal = product.getPrice()
+                                        .multiply(
+                                                        BigDecimal.valueOf(
+                                                                        cartItem.getQuantity()));
 
                         totalAmount = totalAmount.add(subtotal);
                 }
 
                 /*
-                 * Tạo thông tin đơn hàng.
+                 * Tạo đơn hàng.
                  */
                 Order order = new Order();
 
                 order.setUser(user);
                 order.setCustomerName(
-                                request.getCustomerName().trim());
+                                request.getCustomerName()
+                                                .trim());
                 order.setPhone(
-                                request.getPhone().trim());
+                                request.getPhone()
+                                                .trim());
                 order.setAddress(
-                                request.getAddress().trim());
+                                request.getAddress()
+                                                .trim());
                 order.setTotalAmount(totalAmount);
                 order.setStatus("PENDING");
 
                 Order savedOrder = orderRepository.save(order);
 
                 /*
-                 * Tạo thanh toán COD cho đơn hàng vừa tạo.
+                 * Tạo bản ghi thanh toán.
                  */
                 Payment payment = new Payment();
 
                 payment.setOrder(savedOrder);
-                payment.setMethod("COD");
+                payment.setMethod(paymentMethod);
                 payment.setAmount(totalAmount);
                 payment.setStatus("UNPAID");
                 payment.setPaidAt(null);
@@ -145,7 +175,7 @@ public class OrderService {
                 paymentRepository.save(payment);
 
                 /*
-                 * Tạo chi tiết đơn hàng và trừ tồn kho.
+                 * Tạo chi tiết đơn hàng và trừ kho.
                  */
                 for (CartItem cartItem : cartItems) {
 
@@ -162,15 +192,19 @@ public class OrderService {
 
                         orderDetailRepository.save(detail);
 
+                        int currentStock = product.getStockQuantity() == null
+                                        ? 0
+                                        : product.getStockQuantity();
+
                         product.setStockQuantity(
-                                        product.getStockQuantity()
+                                        currentStock
                                                         - cartItem.getQuantity());
 
                         productRepository.save(product);
                 }
 
                 /*
-                 * Xóa sản phẩm trong giỏ sau khi đặt hàng thành công.
+                 * Xóa giỏ hàng sau khi tạo đơn thành công.
                  */
                 cartItemRepository.deleteByCartId(
                                 cart.getId());
@@ -201,8 +235,9 @@ public class OrderService {
 
                 Order order = orderRepository
                                 .findById(orderId)
-                                .orElseThrow(() -> new RuntimeException(
-                                                "Không tìm thấy đơn hàng"));
+                                .orElseThrow(
+                                                () -> new RuntimeException(
+                                                                "Không tìm thấy đơn hàng"));
 
                 if (!order.getUser()
                                 .getEmail()
@@ -225,12 +260,10 @@ public class OrderService {
 
                 Order order = orderRepository
                                 .findById(orderId)
-                                .orElseThrow(() -> new RuntimeException(
-                                                "Không tìm thấy đơn hàng"));
+                                .orElseThrow(
+                                                () -> new RuntimeException(
+                                                                "Không tìm thấy đơn hàng"));
 
-                /*
-                 * Kiểm tra đơn có thuộc tài khoản đang đăng nhập không.
-                 */
                 if (!order.getUser()
                                 .getEmail()
                                 .equalsIgnoreCase(email)) {
@@ -243,22 +276,32 @@ public class OrderService {
                                 .trim()
                                 .toUpperCase();
 
-                /*
-                 * Khách chỉ được hủy khi đơn đang chờ xác nhận.
-                 */
                 if (!currentStatus.equals("PENDING")) {
                         throw new RuntimeException(
                                         "Chỉ có thể hủy đơn hàng đang chờ xác nhận");
                 }
 
-                /*
-                 * Hoàn lại số lượng sản phẩm vào kho.
-                 */
-                restoreProductStock(order);
+                Payment payment = paymentRepository
+                                .findByOrderId(
+                                                order.getId())
+                                .orElse(null);
 
                 /*
-                 * Chuyển Payment sang CANCELLED.
+                 * Không cho khách tự hủy đơn VNPAY đã thanh toán.
+                 * Trường hợp này cần quy trình hoàn tiền riêng.
                  */
+                if (payment != null
+                                && "VNPAY".equalsIgnoreCase(
+                                                payment.getMethod())
+                                && "PAID".equalsIgnoreCase(
+                                                payment.getStatus())) {
+
+                        throw new RuntimeException(
+                                        "Đơn hàng VNPAY đã thanh toán không thể tự hủy");
+                }
+
+                restoreProductStock(order);
+
                 updatePaymentStatus(
                                 order,
                                 "CANCELLED");
@@ -290,8 +333,9 @@ public class OrderService {
 
                 Order order = orderRepository
                                 .findById(orderId)
-                                .orElseThrow(() -> new RuntimeException(
-                                                "Không tìm thấy đơn hàng"));
+                                .orElseThrow(
+                                                () -> new RuntimeException(
+                                                                "Không tìm thấy đơn hàng"));
 
                 return getOrderResponse(order);
         }
@@ -306,8 +350,9 @@ public class OrderService {
 
                 Order order = orderRepository
                                 .findById(orderId)
-                                .orElseThrow(() -> new RuntimeException(
-                                                "Không tìm thấy đơn hàng"));
+                                .orElseThrow(
+                                                () -> new RuntimeException(
+                                                                "Không tìm thấy đơn hàng"));
 
                 String currentStatus = order.getStatus()
                                 .trim()
@@ -319,10 +364,6 @@ public class OrderService {
 
                 validateOrderStatus(newStatus);
 
-                /*
-                 * Nếu chọn lại trạng thái hiện tại
-                 * thì không cập nhật lại.
-                 */
                 if (currentStatus.equals(newStatus)) {
                         return getOrderResponse(order);
                 }
@@ -332,15 +373,29 @@ public class OrderService {
                                 newStatus);
 
                 /*
-                 * Nếu đơn bị hủy thì hoàn lại tồn kho.
+                 * Nếu Admin hủy đơn VNPAY đã thanh toán,
+                 * chưa tự động hoàn kho vì cần xử lý hoàn tiền.
                  */
+                Payment payment = paymentRepository
+                                .findByOrderId(
+                                                order.getId())
+                                .orElse(null);
+
+                if (newStatus.equals("CANCELLED")
+                                && payment != null
+                                && "VNPAY".equalsIgnoreCase(
+                                                payment.getMethod())
+                                && "PAID".equalsIgnoreCase(
+                                                payment.getStatus())) {
+
+                        throw new RuntimeException(
+                                        "Đơn VNPAY đã thanh toán cần xử lý hoàn tiền trước khi hủy");
+                }
+
                 if (newStatus.equals("CANCELLED")) {
                         restoreProductStock(order);
                 }
 
-                /*
-                 * Cập nhật trạng thái thanh toán.
-                 */
                 updatePaymentStatus(
                                 order,
                                 newStatus);
@@ -353,7 +408,7 @@ public class OrderService {
         }
 
         /*
-         * Kiểm tra tên trạng thái đơn hàng.
+         * Kiểm tra trạng thái hợp lệ.
          */
         private void validateOrderStatus(
                         String status) {
@@ -380,28 +435,24 @@ public class OrderService {
                 boolean validTransition = false;
 
                 if (currentStatus.equals("PENDING")) {
-
                         validTransition = newStatus.equals("CONFIRMED")
-                                        || newStatus.equals("CANCELLED");
+                                        || newStatus.equals(
+                                                        "CANCELLED");
                 }
 
                 if (currentStatus.equals("CONFIRMED")) {
-
                         validTransition = newStatus.equals("SHIPPING")
-                                        || newStatus.equals("CANCELLED");
+                                        || newStatus.equals(
+                                                        "CANCELLED");
                 }
 
                 if (currentStatus.equals("SHIPPING")) {
-
                         validTransition = newStatus.equals("COMPLETED");
                 }
 
-                /*
-                 * Đơn đã hoàn thành hoặc đã hủy
-                 * thì không được chuyển trạng thái nữa.
-                 */
                 if (currentStatus.equals("COMPLETED")
-                                || currentStatus.equals("CANCELLED")) {
+                                || currentStatus.equals(
+                                                "CANCELLED")) {
 
                         validTransition = false;
                 }
@@ -421,14 +472,15 @@ public class OrderService {
         private void restoreProductStock(
                         Order order) {
 
-                List<OrderDetail> orderDetails = orderDetailRepository.findByOrderId(
-                                order.getId());
+                List<OrderDetail> orderDetails = orderDetailRepository
+                                .findByOrderId(
+                                                order.getId());
 
                 for (OrderDetail detail : orderDetails) {
 
                         Product product = detail.getProduct();
 
-                        Integer currentStock = product.getStockQuantity() == null
+                        int currentStock = product.getStockQuantity() == null
                                         ? 0
                                         : product.getStockQuantity();
 
@@ -441,42 +493,52 @@ public class OrderService {
         }
 
         /*
-         * Cập nhật trạng thái thanh toán
-         * theo trạng thái đơn hàng.
+         * Cập nhật Payment theo trạng thái Order.
          */
         private void updatePaymentStatus(
                         Order order,
                         String newOrderStatus) {
 
-                Payment payment = paymentRepository.findByOrderId(
-                                order.getId())
+                Payment payment = paymentRepository
+                                .findByOrderId(
+                                                order.getId())
                                 .orElse(null);
 
-                /*
-                 * Các đơn cũ có thể chưa có bản ghi Payment.
-                 */
                 if (payment == null) {
                         return;
                 }
 
                 /*
-                 * Đơn hoàn thành:
-                 * COD được xem là đã thanh toán.
+                 * COD chỉ được xem là đã thanh toán
+                 * khi giao hàng hoàn thành.
+                 *
+                 * VNPAY đã được cập nhật PAID từ callback,
+                 * nên không ghi đè paidAt ở đây.
                  */
                 if (newOrderStatus.equals("COMPLETED")) {
 
-                        payment.setStatus("PAID");
-                        payment.setPaidAt(
-                                        LocalDateTime.now());
+                        if ("COD".equalsIgnoreCase(
+                                        payment.getMethod())
+                                        && !"PAID".equalsIgnoreCase(
+                                                        payment.getStatus())) {
 
-                        /*
-                         * Đơn bị hủy:
-                         * thanh toán cũng chuyển sang hủy.
-                         */
-                } else if (newOrderStatus.equals("CANCELLED")) {
+                                payment.setStatus("PAID");
+                                payment.setPaidAt(
+                                                LocalDateTime.now());
+                        }
+                }
 
-                        payment.setStatus("CANCELLED");
-                        payment.setPaidAt(null);
+                /*
+                 * Chỉ hủy thanh toán khi chưa PAID.
+                 */
+                if (newOrderStatus.equals("CANCELLED")) {
+
+                        if (!"PAID".equalsIgnoreCase(
+                                        payment.getStatus())) {
+
+                                payment.setStatus("CANCELLED");
+                                payment.setPaidAt(null);
+                        }
                 }
 
                 paymentRepository.save(payment);
