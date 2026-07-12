@@ -18,6 +18,23 @@ const authService = {
 
     return response.data;
   },
+  forgotPassword: async (email) => {
+  const response = await api.post("/auth/forgot-password", {
+    email: String(email || "").trim(),
+  });
+
+  return response.data;
+},
+
+resetPassword: async (email, otp, newPassword) => {
+  const response = await api.post("/auth/reset-password", {
+    email: String(email || "").trim(),
+    otp: String(otp || "").trim(),
+    newPassword,
+  });
+
+  return response.data;
+},
 };
 
 export default authService;

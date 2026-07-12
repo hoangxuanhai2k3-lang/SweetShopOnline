@@ -23,13 +23,14 @@ public class AdminUserService {
     }
 
     /*
-     * Admin xem toàn bộ tài khoản.
+     * Admin xem toàn bộ tài khoản chưa bị xóa.
      */
     public List<AdminUserResponse> getAllUsers() {
 
         return userRepository
                 .findAllByOrderByCreatedAtDesc()
                 .stream()
+                .filter(user -> !Boolean.TRUE.equals(user.getDeleted()))
                 .map(this::toResponse)
                 .toList();
     }
@@ -41,6 +42,10 @@ public class AdminUserService {
             Long userId) {
 
         User user = findUserById(userId);
+
+        if (Boolean.TRUE.equals(user.getDeleted())) {
+            throw new RuntimeException("Tài khoản này đã bị xóa");
+        }
 
         return toResponse(user);
     }
@@ -55,6 +60,10 @@ public class AdminUserService {
             UpdateUserStatusRequest request) {
 
         User user = findUserById(userId);
+
+        if (Boolean.TRUE.equals(user.getDeleted())) {
+            throw new RuntimeException("Tài khoản này đã bị xóa");
+        }
 
         /*
          * Không cho Admin tự khóa tài khoản đang đăng nhập.
@@ -73,6 +82,37 @@ public class AdminUserService {
         User savedUser = userRepository.save(user);
 
         return toResponse(savedUser);
+    }
+
+    /*
+     * Admin xóa mềm tài khoản người dùng.
+     */
+    @Transactional
+    public void deleteUser(Long userId) {
+
+        User user = findUserById(userId);
+
+        String roleName = user.getRole() == null
+                ? ""
+                : user.getRole().getName();
+
+        /*
+         * Không cho xóa tài khoản quản trị viên.
+         */
+        if ("ADMIN".equalsIgnoreCase(roleName)) {
+            throw new RuntimeException(
+                    "Không thể xóa tài khoản quản trị viên");
+        }
+
+        /*
+         * Xóa mềm:
+         * - deleted = true để ẩn khỏi danh sách
+         * - enabled = false để tài khoản không đăng nhập được nữa
+         */
+        user.setDeleted(true);
+        user.setEnabled(false);
+
+        userRepository.save(user);
     }
 
     private User findUserById(

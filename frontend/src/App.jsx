@@ -1,4 +1,4 @@
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 
 // ================= LAYOUT =================
 
@@ -32,6 +32,8 @@ import StoreSystem from "./pages/client/StoreSystem";
 
 import Login from "./pages/auth/Login";
 import Register from "./pages/auth/Register";
+import AdminLogin from "./pages/auth/AdminLogin";
+import ForgotPassword from "./pages/auth/ForgotPassword";
 
 // ================= TRANG QUẢN TRỊ =================
 
@@ -49,9 +51,28 @@ import AdminContacts from "./pages/admin/AdminContacts";
 // ================= TRANG 404 =================
 
 import NotFound from "./pages/NotFound";
-import Footer from "./components/Footer";
+
+import { useAuth } from "./context/AuthContext";
+
+import PostManagement from "./pages/admin/PostManagement";
+import PostCreate from "./pages/admin/PostCreate";
+import PostEdit from "./pages/admin/PostEdit";
+
+import PostList from "./pages/client/PostList";
+import PostDetail from "./pages/client/PostDetail";
 
 export default function App() {
+  const { user, isAdmin, loadingAuth } = useAuth();
+
+  const adminUser =
+    Boolean(isAdmin) ||
+    String(user?.role || "")
+      .trim()
+      .toUpperCase() === "ADMIN";
+
+  if (loadingAuth) {
+    return null;
+  }
   return (
     <Routes>
       {/* =================================================
@@ -64,47 +85,34 @@ export default function App() {
 
         <Route
           path="/"
-          element={<Home />}
+          element={
+            adminUser ? <Navigate to="/admin/products" replace /> : <Home />
+          }
         />
 
-        <Route
-          path="/products"
-          element={<ProductList />}
-        />
+        <Route path="/products" element={<ProductList />} />
 
-        <Route
-          path="/products/:id"
-          element={<ProductDetail />}
-        />
+        <Route path="/products/:id" element={<ProductDetail />} />
 
-        <Route
-          path="/contact"
-          element={<Contact />}
-        />
+        <Route path="/posts" element={<PostList />} />
 
-        <Route
-          path="/stores"
-          element={<StoreSystem />}
-        />
+        <Route path="/posts/:id" element={<PostDetail />} />
+
+        <Route path="/contact" element={<Contact />} />
+
+        <Route path="/stores" element={<StoreSystem />} />
 
         {/* ================= ĐĂNG NHẬP, ĐĂNG KÝ ================= */}
 
-        <Route
-          path="/login"
-          element={<Login />}
-        />
+        <Route path="/login" element={<Login />} />
 
-        <Route
-          path="/register"
-          element={<Register />}
-        />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+
+        <Route path="/register" element={<Register />} />
 
         {/* ================= KẾT QUẢ THANH TOÁN VNPAY ================= */}
 
-        <Route
-          path="/payment/result"
-          element={<PaymentResult />}
-        />
+        <Route path="/payment/result" element={<PaymentResult />} />
 
         {/* ================= PHẢI ĐĂNG NHẬP ================= */}
 
@@ -164,10 +172,7 @@ export default function App() {
 
         {/* ================= 404 TRANG KHÁCH ================= */}
 
-        <Route
-          path="*"
-          element={<NotFound />}
-        />
+        <Route path="*" element={<NotFound />} />
       </Route>
 
       {/* =================================================
@@ -175,6 +180,7 @@ export default function App() {
           Không dùng Header và Footer của khách
           ================================================= */}
 
+      <Route path="/admin/login" element={<AdminLogin />} />
       <Route
         path="/admin"
         element={
@@ -185,59 +191,41 @@ export default function App() {
       >
         {/* /admin */}
 
-        <Route
-          index
-          element={<Dashboard />}
-        />
+        <Route index element={<Dashboard />} />
 
         {/* /admin/products */}
 
-        <Route
-          path="products"
-          element={<ProductManagement />}
-        />
+        <Route path="products" element={<ProductManagement />} />
 
         {/* /admin/products/create */}
 
-        <Route
-          path="products/create"
-          element={<ProductCreate />}
-        />
+        <Route path="products/create" element={<ProductCreate />} />
 
         {/* /admin/products/edit/:id */}
 
-        <Route
-          path="products/edit/:id"
-          element={<ProductEdit />}
-        />
+        <Route path="products/edit/:id" element={<ProductEdit />} />
 
         {/* /admin/categories */}
 
-        <Route
-          path="categories"
-          element={<CategoryManagement />}
-        />
+        <Route path="categories" element={<CategoryManagement />} />
 
         {/* /admin/orders */}
 
-        <Route
-          path="orders"
-          element={<AdminOrders />}
-        />
+        <Route path="orders" element={<AdminOrders />} />
 
         {/* /admin/users */}
 
-        <Route
-          path="users"
-          element={<AdminUsers />}
-        />
+        <Route path="users" element={<AdminUsers />} />
 
         {/* /admin/contacts */}
 
-        <Route
-          path="contacts"
-          element={<AdminContacts />}
-        />
+        <Route path="contacts" element={<AdminContacts />} />
+
+        <Route path="posts" element={<PostManagement />} />
+
+        <Route path="posts/create" element={<PostCreate />} />
+
+        <Route path="posts/edit/:id" element={<PostEdit />} />
 
         {/* 404 riêng trong khu vực admin */}
 
@@ -245,14 +233,9 @@ export default function App() {
           path="*"
           element={
             <div className="admin-not-found">
-              <h2>
-                Không tìm thấy trang quản trị
-              </h2>
+              <h2>Không tìm thấy trang quản trị</h2>
 
-              <p>
-                Đường dẫn quản trị bạn đang truy
-                cập không tồn tại.
-              </p>
+              <p>Đường dẫn quản trị bạn đang truy cập không tồn tại.</p>
             </div>
           }
         />

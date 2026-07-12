@@ -46,10 +46,6 @@ export default function AdminHeader({ onToggleSidebar }) {
       </div>{" "}
       <div className="admin-topbar-actions">
         {" "}
-        <Link to="/" className="admin-view-site-button">
-          {" "}
-          Xem website{" "}
-        </Link>{" "}
         <div className="admin-account">
           {" "}
           <div className="admin-account-avatar"> {firstLetter} </div>{" "}

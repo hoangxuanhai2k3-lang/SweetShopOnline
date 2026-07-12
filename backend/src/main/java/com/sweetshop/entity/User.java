@@ -35,6 +35,14 @@ public class User {
     @Column(nullable = false)
     private Boolean enabled = true;
 
+    /*
+     * Xóa mềm tài khoản.
+     * true  = đã xóa
+     * false = còn hiển thị
+     */
+    @Column(nullable = false)
+    private Boolean deleted = false;
+
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -46,6 +54,10 @@ public class User {
     public void prePersist() {
         if (enabled == null) {
             enabled = true;
+        }
+
+        if (deleted == null) {
+            deleted = false;
         }
 
         if (createdAt == null) {

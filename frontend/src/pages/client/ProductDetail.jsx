@@ -3,8 +3,17 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { useCart } from "../../context/CartContext";
 import productService from "../../services/productService";
+import { useAuth } from "../../context/AuthContext";
 
 export default function ProductDetail() {
+  const { user } = useAuth();
+
+  const role = String(user?.role || "")
+    .trim()
+    .toUpperCase();
+
+  const isAdmin = role === "ADMIN";
+
   const { id } = useParams();
   const navigate = useNavigate();
 
@@ -93,6 +102,12 @@ export default function ProductDetail() {
   };
   const handleAddToCart = async () => {
     const token = localStorage.getItem("token");
+
+    if (isAdmin) {
+      setMessage("");
+      setError("Tài khoản quản trị viên không thể mua hàng.");
+      return false;
+    }
 
     if (!token) {
       setMessage("");
@@ -287,7 +302,7 @@ export default function ProductDetail() {
             <button
               type="button"
               className="detail-cart-button"
-              disabled={adding || outOfStock}
+              disabled={adding || outOfStock || isAdmin}
               onClick={handleAddToCart}
             >
               {adding ? "Đang thêm..." : "Thêm vào giỏ"}
@@ -296,7 +311,7 @@ export default function ProductDetail() {
             <button
               type="button"
               className="detail-buy-button"
-              disabled={adding || outOfStock}
+              disabled={adding || outOfStock || isAdmin}
               onClick={handleBuyNow}
             >
               {outOfStock ? "Hết hàng" : "Mua ngay"}

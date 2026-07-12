@@ -25,6 +25,7 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -37,6 +38,7 @@ public class OrderService {
         private final UserRepository userRepository;
         private final ProductRepository productRepository;
         private final PaymentRepository paymentRepository;
+        private final EmailService emailService;
 
         public OrderService(
                         OrderRepository orderRepository,
@@ -45,7 +47,8 @@ public class OrderService {
                         CartItemRepository cartItemRepository,
                         UserRepository userRepository,
                         ProductRepository productRepository,
-                        PaymentRepository paymentRepository) {
+                        PaymentRepository paymentRepository,
+                        EmailService emailService) {
 
                 this.orderRepository = orderRepository;
                 this.orderDetailRepository = orderDetailRepository;
@@ -54,6 +57,7 @@ public class OrderService {
                 this.userRepository = userRepository;
                 this.productRepository = productRepository;
                 this.paymentRepository = paymentRepository;
+                this.emailService = emailService;
         }
 
         /*
@@ -80,10 +84,23 @@ public class OrderService {
                                 cart.getId());
 
                 if (cartItems.isEmpty()) {
-                        throw new RuntimeException(
-                                        "Giỏ hàng đang trống");
+                        throw new RuntimeException("Giỏ hàng đang trống");
                 }
 
+                List<Long> selectedCartItemIds = request.getSelectedCartItemIds();
+
+                if (selectedCartItemIds == null || selectedCartItemIds.isEmpty()) {
+                        throw new RuntimeException("Vui lòng chọn sản phẩm muốn đặt hàng");
+                }
+
+                cartItems = cartItems
+                                .stream()
+                                .filter(cartItem -> selectedCartItemIds.contains(cartItem.getId()))
+                                .toList();
+
+                if (cartItems.isEmpty()) {
+                        throw new RuntimeException("Không tìm thấy sản phẩm đã chọn trong giỏ hàng");
+                }
                 /*
                  * Lấy phương thức thanh toán.
                  * Nếu frontend cũ chưa gửi thì mặc định COD.
@@ -177,6 +194,8 @@ public class OrderService {
                 /*
                  * Tạo chi tiết đơn hàng và trừ kho.
                  */
+                List<OrderDetail> orderDetails = new ArrayList<>();
+
                 for (CartItem cartItem : cartItems) {
 
                         Product product = cartItem.getProduct();
@@ -190,25 +209,43 @@ public class OrderService {
                         detail.setPrice(
                                         product.getPrice());
 
-                        orderDetailRepository.save(detail);
+                        OrderDetail savedDetail = orderDetailRepository.save(detail);
+                        orderDetails.add(savedDetail);
 
                         int currentStock = product.getStockQuantity() == null
                                         ? 0
                                         : product.getStockQuantity();
 
-                        product.setStockQuantity(
-                                        currentStock
-                                                        - cartItem.getQuantity());
+                        int newStock = currentStock - cartItem.getQuantity();
+
+                        if (newStock <= 0) {
+                                product.setStockQuantity(0);
+                                product.setStatus(false);
+                        } else {
+                                product.setStockQuantity(newStock);
+                        }
 
                         productRepository.save(product);
                 }
 
                 /*
+                 * Gửi email xác nhận đơn hàng cho khách.
+                 * Nếu gửi email lỗi thì đơn hàng vẫn tạo thành công.
+                 */
+                try {
+                        emailService.sendOrderConfirmationEmail(
+                                        user.getEmail(),
+                                        savedOrder,
+                                        orderDetails);
+                } catch (Exception emailException) {
+                        System.out.println("Không thể gửi email xác nhận đơn hàng: "
+                                        + emailException.getMessage());
+                }
+
+                /*
                  * Xóa giỏ hàng sau khi tạo đơn thành công.
                  */
-                cartItemRepository.deleteByCartId(
-                                cart.getId());
-
+                cartItemRepository.deleteAll(cartItems);
                 return getOrderResponse(savedOrder);
         }
 
@@ -310,6 +347,21 @@ public class OrderService {
 
                 Order savedOrder = orderRepository.save(order);
 
+                try {
+                        List<OrderDetail> orderDetails = orderDetailRepository
+                                        .findByOrderId(savedOrder.getId());
+
+                        emailService.sendOrderCancelledEmail(
+                                        savedOrder.getUser().getEmail(),
+                                        savedOrder,
+                                        orderDetails,
+                                        "Khách hàng đã hủy đơn hàng",
+                                        LocalDateTime.now());
+                } catch (Exception emailException) {
+                        System.out.println("Không thể gửi email hủy đơn hàng: "
+                                        + emailException.getMessage());
+                }
+
                 return getOrderResponse(savedOrder);
         }
 
@@ -404,6 +456,23 @@ public class OrderService {
 
                 Order savedOrder = orderRepository.save(order);
 
+                if (newStatus.equals("CANCELLED")) {
+                        try {
+                                List<OrderDetail> orderDetails = orderDetailRepository
+                                                .findByOrderId(savedOrder.getId());
+
+                                emailService.sendOrderCancelledEmail(
+                                                savedOrder.getUser().getEmail(),
+                                                savedOrder,
+                                                orderDetails,
+                                                "Quản trị viên đã hủy đơn hàng",
+                                                LocalDateTime.now());
+                        } catch (Exception emailException) {
+                                System.out.println("Không thể gửi email hủy đơn hàng: "
+                                                + emailException.getMessage());
+                        }
+                }
+
                 return getOrderResponse(savedOrder);
         }
 
@@ -469,12 +538,13 @@ public class OrderService {
         /*
          * Hoàn lại tồn kho khi đơn bị hủy.
          */
-        private void restoreProductStock(
-                        Order order) {
+        /*
+         * Hoàn lại tồn kho khi đơn bị hủy.
+         */
+        private void restoreProductStock(Order order) {
 
                 List<OrderDetail> orderDetails = orderDetailRepository
-                                .findByOrderId(
-                                                order.getId());
+                                .findByOrderId(order.getId());
 
                 for (OrderDetail detail : orderDetails) {
 
@@ -484,9 +554,17 @@ public class OrderService {
                                         ? 0
                                         : product.getStockQuantity();
 
-                        product.setStockQuantity(
-                                        currentStock
-                                                        + detail.getQuantity());
+                        int newStock = currentStock + detail.getQuantity();
+
+                        product.setStockQuantity(newStock);
+
+                        /*
+                         * Nếu hoàn kho lại thì sản phẩm có hàng trở lại,
+                         * cho phép hoạt động lại.
+                         */
+                        if (newStock > 0) {
+                                product.setStatus(true);
+                        }
 
                         productRepository.save(product);
                 }

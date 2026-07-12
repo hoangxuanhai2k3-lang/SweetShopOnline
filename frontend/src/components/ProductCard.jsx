@@ -1,13 +1,17 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
+import { useCart } from "../context/CartContext";
+
 export default function ProductCard({ product }) {
   const navigate = useNavigate();
+  const { addToCart } = useCart();
 
   const [imageError, setImageError] = useState(false);
+  const [buying, setBuying] = useState(false);
 
   const stockQuantity = Number(
-    product.stockQuantity ?? product.quantity ?? 0,
+    product?.stockQuantity ?? product?.quantity ?? 0,
   );
 
   const outOfStock = stockQuantity <= 0;
@@ -43,12 +47,40 @@ export default function ProductCard({ product }) {
     return `http://localhost:8080/uploads/${cleanImageUrl}`;
   };
 
-  const handleBuyNow = () => {
-    if (outOfStock) {
+  const handleBuyNow = async () => {
+    const token = localStorage.getItem("token");
+
+    if (!token) {
+      navigate("/login");
       return;
     }
 
-    navigate("/cart");
+    if (!product?.id) {
+      alert("Không tìm thấy sản phẩm.");
+      return;
+    }
+
+    if (outOfStock) {
+      alert("Sản phẩm hiện đã hết hàng.");
+      return;
+    }
+
+    try {
+      setBuying(true);
+
+      await addToCart(product.id, 1);
+
+      navigate("/cart");
+    } catch (error) {
+      console.error("Lỗi mua ngay:", error);
+
+      alert(
+        error.response?.data?.message ||
+          "Không thể thêm sản phẩm vào giỏ hàng.",
+      );
+    } finally {
+      setBuying(false);
+    }
   };
 
   return (
@@ -61,9 +93,7 @@ export default function ProductCard({ product }) {
             onError={() => setImageError(true)}
           />
         ) : (
-          <span className="product-placeholder">
-            🍰
-          </span>
+          <span className="product-placeholder">🍰</span>
         )}
       </div>
 
@@ -77,8 +107,7 @@ export default function ProductCard({ product }) {
         <h3>{product.name}</h3>
 
         <p className="product-description">
-          {product.description ||
-            "Sản phẩm thơm ngon tại SweetShop."}
+          {product.description || "Sản phẩm thơm ngon tại SweetShop."}
         </p>
 
         <p className="product-stock">
@@ -88,9 +117,7 @@ export default function ProductCard({ product }) {
         </p>
 
         <div className="product-card-footer">
-          <p className="price">
-            {formatPrice(product.price)} đ
-          </p>
+          <p className="price">{formatPrice(product.price)} đ</p>
         </div>
 
         <div className="product-card-actions">
@@ -104,10 +131,10 @@ export default function ProductCard({ product }) {
           <button
             type="button"
             className="product-buy-button"
-            disabled={outOfStock}
             onClick={handleBuyNow}
+            disabled={buying || outOfStock}
           >
-            {outOfStock ? "Hết hàng" : "Mua ngay"}
+            {buying ? "Đang thêm..." : "Mua ngay"}
           </button>
         </div>
       </div>

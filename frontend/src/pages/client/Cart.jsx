@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 
 import { useAuth } from "../../context/AuthContext";
@@ -6,21 +6,88 @@ import { useCart } from "../../context/CartContext";
 
 export default function Cart() {
   const navigate = useNavigate();
-  const { isLoggedIn } = useAuth();
+  const { user, isLoggedIn } = useAuth();
 
   const { cart, loadingCart, updateQuantity, removeFromCart, clearCart } =
     useCart();
 
   const [processingId, setProcessingId] = useState(null);
-
   const [error, setError] = useState("");
+
+  const [selectedItemIds, setSelectedItemIds] = useState([]);
+  const [selectionTouched, setSelectionTouched] = useState(false);
+
+  useEffect(() => {
+    const cartItemIds = cart.items.map((item) => item.cartItemId);
+
+    if (cartItemIds.length === 0) {
+      setSelectedItemIds([]);
+      setSelectionTouched(false);
+      return;
+    }
+
+    setSelectedItemIds((currentSelectedIds) => {
+      if (!selectionTouched && currentSelectedIds.length === 0) {
+        return cartItemIds;
+      }
+
+      return currentSelectedIds.filter((id) => cartItemIds.includes(id));
+    });
+  }, [cart.items, selectionTouched]);
 
   if (!isLoggedIn) {
     return <Navigate to="/login" replace />;
   }
+  const role = String(user?.role || "")
+    .trim()
+    .toUpperCase();
 
+  if (role === "ADMIN") {
+    return <Navigate to="/admin" replace />;
+  }
   const formatPrice = (price) => {
     return Number(price || 0).toLocaleString("vi-VN");
+  };
+
+  const selectedItems = cart.items.filter((item) =>
+    selectedItemIds.includes(item.cartItemId),
+  );
+
+  const selectedTotalQuantity = selectedItems.reduce(
+    (total, item) => total + Number(item.quantity || 0),
+    0,
+  );
+
+  const selectedTotalAmount = selectedItems.reduce((total, item) => {
+    const subtotal =
+      item.subtotal || Number(item.price || 0) * Number(item.quantity || 0);
+
+    return total + Number(subtotal || 0);
+  }, 0);
+
+  const allSelected =
+    cart.items.length > 0 && selectedItemIds.length === cart.items.length;
+
+  const handleToggleSelectItem = (cartItemId) => {
+    setSelectionTouched(true);
+
+    setSelectedItemIds((currentSelectedIds) => {
+      if (currentSelectedIds.includes(cartItemId)) {
+        return currentSelectedIds.filter((id) => id !== cartItemId);
+      }
+
+      return [...currentSelectedIds, cartItemId];
+    });
+  };
+
+  const handleToggleSelectAll = () => {
+    setSelectionTouched(true);
+
+    if (allSelected) {
+      setSelectedItemIds([]);
+    } else {
+      setSelectedItemIds(cart.items.map((item) => item.cartItemId));
+    }
   };
 
   const handleQuantityChange = async (item, newQuantity) => {
@@ -61,6 +128,10 @@ export default function Cart() {
       setProcessingId(item.cartItemId);
 
       await removeFromCart(item.cartItemId);
+
+      setSelectedItemIds((currentSelectedIds) =>
+        currentSelectedIds.filter((id) => id !== item.cartItemId),
+      );
     } catch (err) {
       console.error("Lỗi xóa sản phẩm:", err);
 
@@ -84,6 +155,8 @@ export default function Cart() {
     try {
       setError("");
       await clearCart();
+      setSelectedItemIds([]);
+      setSelectionTouched(false);
     } catch (err) {
       console.error("Lỗi xóa giỏ hàng:", err);
 
@@ -91,6 +164,24 @@ export default function Cart() {
         err.response?.data?.message || "Không thể xóa toàn bộ giỏ hàng.",
       );
     }
+  };
+
+  const handleCheckout = () => {
+    if (selectedItemIds.length === 0) {
+      setError("Vui lòng chọn ít nhất một sản phẩm để đặt hàng.");
+      return;
+    }
+
+    localStorage.setItem(
+      "selectedCartItemIds",
+      JSON.stringify(selectedItemIds),
+    );
+
+    navigate("/checkout", {
+      state: {
+        selectedCartItemIds: selectedItemIds,
+      },
+    });
   };
 
   if (loadingCart) {
@@ -107,7 +198,7 @@ export default function Cart() {
         <div>
           <h2>Giỏ hàng của bạn</h2>
 
-          <p>Kiểm tra sản phẩm trước khi đặt hàng.</p>
+          <p>Tick chọn sản phẩm bạn muốn đặt hàng.</p>
         </div>
 
         {cart.items.length > 0 && (
@@ -138,91 +229,125 @@ export default function Cart() {
       ) : (
         <div className="cart-layout">
           <section className="cart-items">
-            {cart.items.map((item) => (
-              <article key={item.cartItemId} className="cart-item">
-                <div className="cart-item-image">
-                  {item.imageUrl ? (
-                    <img
-                      src={`http://localhost:8080/uploads/${item.imageUrl}`}
-                      alt={item.productName}
-                    />
-                  ) : (
-                    <span>🍰</span>
-                  )}
-                </div>
+            <div className="cart-select-all">
+              <label>
+                <input
+                  type="checkbox"
+                  checked={allSelected}
+                  onChange={handleToggleSelectAll}
+                />
+                <span>Chọn tất cả sản phẩm</span>
+              </label>
+            </div>
 
-                <div className="cart-item-info">
-                  <h3>{item.productName}</h3>
+            {cart.items.map((item) => {
+              const checked = selectedItemIds.includes(item.cartItemId);
 
-                  <p className="cart-item-price">{formatPrice(item.price)} đ</p>
-
-                  <p className="cart-item-stock">
-                    Trong kho: {item.stockQuantity}
-                  </p>
-                </div>
-
-                <div className="cart-quantity">
-                  <button
-                    type="button"
-                    disabled={
-                      processingId === item.cartItemId || item.quantity <= 1
-                    }
-                    onClick={() =>
-                      handleQuantityChange(item, item.quantity - 1)
-                    }
-                  >
-                    −
-                  </button>
-
-                  <span>{item.quantity}</span>
-
-                  <button
-                    type="button"
-                    disabled={
-                      processingId === item.cartItemId ||
-                      item.quantity >= item.stockQuantity
-                    }
-                    onClick={() =>
-                      handleQuantityChange(item, item.quantity + 1)
-                    }
-                  >
-                    +
-                  </button>
-                </div>
-
-                <p className="cart-item-subtotal">
-                  {formatPrice(item.subtotal)} đ
-                </p>
-
-                <button
-                  type="button"
-                  className="remove-cart-item"
-                  disabled={processingId === item.cartItemId}
-                  onClick={() => handleRemove(item)}
+              return (
+                <article
+                  key={item.cartItemId}
+                  className={`cart-item ${checked ? "selected-cart-item" : ""}`}
                 >
-                  Xóa
-                </button>
-              </article>
-            ))}
+                  <label className="cart-item-checkbox">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => handleToggleSelectItem(item.cartItemId)}
+                    />
+                  </label>
+
+                  <div className="cart-item-image">
+                    {item.imageUrl ? (
+                      <img
+                        src={`http://localhost:8080/uploads/${item.imageUrl}`}
+                        alt={item.productName}
+                      />
+                    ) : (
+                      <span>🍰</span>
+                    )}
+                  </div>
+
+                  <div className="cart-item-info">
+                    <h3>{item.productName}</h3>
+
+                    <p className="cart-item-price">
+                      {formatPrice(item.price)} đ
+                    </p>
+
+                    <p className="cart-item-stock">
+                      Trong kho: {item.stockQuantity}
+                    </p>
+                  </div>
+
+                  <div className="cart-quantity">
+                    <button
+                      type="button"
+                      disabled={
+                        processingId === item.cartItemId || item.quantity <= 1
+                      }
+                      onClick={() =>
+                        handleQuantityChange(item, item.quantity - 1)
+                      }
+                    >
+                      −
+                    </button>
+
+                    <span>{item.quantity}</span>
+
+                    <button
+                      type="button"
+                      disabled={
+                        processingId === item.cartItemId ||
+                        item.quantity >= item.stockQuantity
+                      }
+                      onClick={() =>
+                        handleQuantityChange(item, item.quantity + 1)
+                      }
+                    >
+                      +
+                    </button>
+                  </div>
+
+                  <p className="cart-item-subtotal">
+                    {formatPrice(item.subtotal)} đ
+                  </p>
+
+                  <button
+                    type="button"
+                    className="remove-cart-item"
+                    disabled={processingId === item.cartItemId}
+                    onClick={() => handleRemove(item)}
+                  >
+                    Xóa
+                  </button>
+                </article>
+              );
+            })}
           </section>
 
           <aside className="cart-summary">
             <h3>Tóm tắt đơn hàng</h3>
 
             <div className="cart-summary-row">
+              <span>Đã chọn</span>
+              <strong>{selectedItems.length} món</strong>
+            </div>
+
+            <div className="cart-summary-row">
               <span>Tổng số lượng</span>
-              <strong>{cart.totalQuantity} sản phẩm</strong>
+              <strong>{selectedTotalQuantity} sản phẩm</strong>
             </div>
 
             <div className="cart-summary-row total">
               <span>Tổng tiền</span>
-              <strong>{formatPrice(cart.totalAmount)} đ</strong>
+              <strong>{formatPrice(selectedTotalAmount)} đ</strong>
             </div>
 
             <button
               type="button"
               className="checkout-button"
-              onClick={() => navigate("/checkout")}
+              onClick={handleCheckout}
+              disabled={selectedItemIds.length === 0}
             >
               Tiến hành đặt hàng
             </button>

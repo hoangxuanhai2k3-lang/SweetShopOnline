@@ -1,11 +1,9 @@
-
-import {
-  useEffect,
-  useState,
-} from "react";
-
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-
+import productService from "../../services/productService";
+import LatestProductsSection from "../../components/LatestProductsSection";
+import AllProductsSection from "../../components/AllProductsSection";
+import ProductCard from "../../components/ProductCard";
 const heroSlides = [
   {
     id: 1,
@@ -58,26 +56,22 @@ const categories = [
   {
     icon: "🎂",
     name: "Bánh kem",
-    description:
-      "Bánh sinh nhật mềm mịn, trang trí đẹp mắt.",
+    description: "Bánh sinh nhật mềm mịn, trang trí đẹp mắt.",
   },
   {
     icon: "🧁",
     name: "Cupcake",
-    description:
-      "Nhỏ xinh, nhiều hương vị và phù hợp làm quà.",
+    description: "Nhỏ xinh, nhiều hương vị và phù hợp làm quà.",
   },
   {
     icon: "🍪",
     name: "Bánh quy",
-    description:
-      "Giòn thơm, dễ thưởng thức cùng trà và cà phê.",
+    description: "Giòn thơm, dễ thưởng thức cùng trà và cà phê.",
   },
   {
     icon: "🍩",
     name: "Donut",
-    description:
-      "Mềm ngon, phủ sốt hấp dẫn và nhiều màu sắc.",
+    description: "Mềm ngon, phủ sốt hấp dẫn và nhiều màu sắc.",
   },
 ];
 
@@ -85,29 +79,46 @@ const benefits = [
   {
     icon: "🍰",
     title: "Bánh tươi mỗi ngày",
-    description:
-      "Sản phẩm được chuẩn bị mới để giữ hương vị thơm ngon.",
+    description: "Sản phẩm được chuẩn bị mới để giữ hương vị thơm ngon.",
   },
   {
     icon: "🚚",
     title: "Giao hàng nhanh",
-    description:
-      "Đóng gói cẩn thận và giao hàng thuận tiện đến khách hàng.",
+    description: "Đóng gói cẩn thận và giao hàng thuận tiện đến khách hàng.",
   },
   {
     icon: "✓",
     title: "Đặt hàng dễ dàng",
-    description:
-      "Chọn sản phẩm, thêm vào giỏ và đặt hàng chỉ trong vài bước.",
+    description: "Chọn sản phẩm, thêm vào giỏ và đặt hàng chỉ trong vài bước.",
   },
 ];
 
 export default function Home() {
-  const [currentSlide, setCurrentSlide] =
-    useState(0);
+  const [currentSlide, setCurrentSlide] = useState(0);
 
-  const [isPaused, setIsPaused] =
-    useState(false);
+  const [isPaused, setIsPaused] = useState(false);
+
+  const [bestSellingProducts, setBestSellingProducts] = useState([]);
+  const [loadingBestSelling, setLoadingBestSelling] = useState(true);
+
+  useEffect(() => {
+    const loadBestSellingProducts = async () => {
+      try {
+        setLoadingBestSelling(true);
+
+        const data = await productService.getBestSellingProducts();
+
+        setBestSellingProducts(data || []);
+      } catch (error) {
+        console.error("Lỗi tải sản phẩm bán chạy:", error);
+        setBestSellingProducts([]);
+      } finally {
+        setLoadingBestSelling(false);
+      }
+    };
+
+    loadBestSellingProducts();
+  }, []);
 
   useEffect(() => {
     if (isPaused) {
@@ -116,9 +127,7 @@ export default function Home() {
 
     const timer = window.setInterval(() => {
       setCurrentSlide((previous) =>
-        previous === heroSlides.length - 1
-          ? 0
-          : previous + 1,
+        previous === heroSlides.length - 1 ? 0 : previous + 1,
       );
     }, 5000);
 
@@ -129,18 +138,36 @@ export default function Home() {
 
   const goToPreviousSlide = () => {
     setCurrentSlide((previous) =>
-      previous === 0
-        ? heroSlides.length - 1
-        : previous - 1,
+      previous === 0 ? heroSlides.length - 1 : previous - 1,
     );
   };
 
   const goToNextSlide = () => {
     setCurrentSlide((previous) =>
-      previous === heroSlides.length - 1
-        ? 0
-        : previous + 1,
+      previous === heroSlides.length - 1 ? 0 : previous + 1,
     );
+  };
+
+  const formatPrice = (price) => {
+    return Number(price || 0).toLocaleString("vi-VN");
+  };
+
+  const getImageUrl = (imageUrl) => {
+    if (!imageUrl) {
+      return "";
+    }
+
+    const value = String(imageUrl).trim();
+
+    if (value.startsWith("http://") || value.startsWith("https://")) {
+      return value;
+    }
+
+    if (value.startsWith("/uploads/")) {
+      return `http://localhost:8080${value}`;
+    }
+
+    return `http://localhost:8080/uploads/${value}`;
   };
 
   return (
@@ -154,37 +181,24 @@ export default function Home() {
           <article
             key={slide.id}
             className={`home-slide home-slide-${slide.theme} ${
-              index === currentSlide
-                ? "active"
-                : ""
+              index === currentSlide ? "active" : ""
             }`}
-            aria-hidden={
-              index !== currentSlide
-            }
+            aria-hidden={index !== currentSlide}
           >
             <div className="container home-slide-content">
               <div className="home-slide-text">
-                <span className="home-slide-label">
-                  {slide.label}
-                </span>
+                <span className="home-slide-label">{slide.label}</span>
 
                 <h1>
                   {slide.title}
 
-                  <span>
-                    {slide.highlight}
-                  </span>
+                  <span>{slide.highlight}</span>
                 </h1>
 
-                <p>
-                  {slide.description}
-                </p>
+                <p>{slide.description}</p>
 
                 <div className="home-slide-actions">
-                  <Link
-                    to={slide.primaryLink}
-                    className="home-slider-primary"
-                  >
+                  <Link to={slide.primaryLink} className="home-slider-primary">
                     {slide.primaryText}
                   </Link>
 
@@ -220,21 +234,16 @@ export default function Home() {
                     src={slide.image}
                     alt={slide.imageAlt}
                     onError={(event) => {
-                      event.currentTarget.style.display =
-                        "none";
+                      event.currentTarget.style.display = "none";
                     }}
                   />
 
                   <div className="home-slide-image-placeholder">
                     <span>SweetShop</span>
 
-                    <strong>
-                      Fresh Bakery
-                    </strong>
+                    <strong>Fresh Bakery</strong>
 
-                    <p>
-                      Ngọt ngào trong từng khoảnh khắc
-                    </p>
+                    <p>Ngọt ngào trong từng khoảnh khắc</p>
                   </div>
                 </div>
 
@@ -277,28 +286,15 @@ export default function Home() {
             <button
               key={slide.id}
               type="button"
-              className={
-                index === currentSlide
-                  ? "active"
-                  : ""
-              }
-              onClick={() =>
-                setCurrentSlide(index)
-              }
-              aria-label={`Chuyển đến banner ${
-                index + 1
-              }`}
+              className={index === currentSlide ? "active" : ""}
+              onClick={() => setCurrentSlide(index)}
+              aria-label={`Chuyển đến banner ${index + 1}`}
             />
           ))}
         </div>
 
         <div className="home-slider-progress">
-          <span
-            key={currentSlide}
-            className={
-              isPaused ? "paused" : ""
-            }
-          />
+          <span key={currentSlide} className={isPaused ? "paused" : ""} />
         </div>
       </section>
 
@@ -309,9 +305,7 @@ export default function Home() {
             <h2>Danh mục nổi bật</h2>
           </div>
 
-          <Link to="/products">
-            Xem tất cả sản phẩm →
-          </Link>
+          <Link to="/products">Xem tất cả sản phẩm →</Link>
         </div>
 
         <div className="home-category-grid">
@@ -321,42 +315,79 @@ export default function Home() {
               to="/products"
               className="home-category-card"
             >
-              <div className="home-category-icon">
-                {category.icon}
-              </div>
+              <div className="home-category-icon">{category.icon}</div>
 
               <h3>{category.name}</h3>
 
               <p>{category.description}</p>
 
-              <span className="home-category-link">
-                Xem sản phẩm →
-              </span>
+              <span className="home-category-link">Xem sản phẩm →</span>
             </Link>
           ))}
         </div>
       </section>
+      <section className="container home-hot-products">
+        <div className="home-section-heading">
+          <div>
+            <span>Sản phẩm nổi bật</span>
+
+            <h2>Sản phẩm Hot / Bán chạy</h2>
+
+            <p>
+              Top 3 sản phẩm được khách hàng đặt mua nhiều nhất tại SweetShop.
+            </p>
+          </div>
+
+          <Link to="/products">Xem thêm sản phẩm →</Link>
+        </div>
+
+        {loadingBestSelling ? (
+          <div className="hot-product-grid">
+            {[1, 2, 3].map((item) => (
+              <div key={item} className="hot-product-card skeleton-card">
+                <div className="skeleton-image"></div>
+                <div className="skeleton-line"></div>
+                <div className="skeleton-line short"></div>
+              </div>
+            ))}
+          </div>
+        ) : bestSellingProducts.length === 0 ? (
+          <p className="message">
+            Chưa có dữ liệu sản phẩm bán chạy. Hãy tạo đơn hàng để hiển thị.
+          </p>
+        ) : (
+          <div className="hot-product-grid">
+            {bestSellingProducts.map((product, index) => (
+              <div key={product.id} className="home-product-card-wrap">
+                <span className="home-product-rank-badge">TOP {index + 1}</span>
+
+                <span className="home-product-sold-badge">
+                  Đã bán {product.soldQuantity || 0}
+                </span>
+
+                <ProductCard product={product} />
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+      <LatestProductsSection />
+
+      <AllProductsSection />
 
       <section className="home-benefit-section">
         <div className="container">
           <div className="home-section-heading centered">
             <div>
               <span>Lý do chọn SweetShop</span>
-              <h2>
-                Trải nghiệm mua bánh tiện lợi
-              </h2>
+              <h2>Trải nghiệm mua bánh tiện lợi</h2>
             </div>
           </div>
 
           <div className="home-benefit-grid">
             {benefits.map((benefit) => (
-              <article
-                key={benefit.title}
-                className="home-benefit-card"
-              >
-                <div className="home-benefit-icon">
-                  {benefit.icon}
-                </div>
+              <article key={benefit.title} className="home-benefit-card">
+                <div className="home-benefit-icon">{benefit.icon}</div>
 
                 <div>
                   <h3>{benefit.title}</h3>
@@ -373,20 +404,15 @@ export default function Home() {
           <div>
             <span>SweetShop Online</span>
 
-            <h2>
-              Sẵn sàng chọn món bánh yêu thích?
-            </h2>
+            <h2>Sẵn sàng chọn món bánh yêu thích?</h2>
 
             <p>
-              Ghé xem danh sách sản phẩm và đặt món
-              ngọt phù hợp cho bạn ngay hôm nay.
+              Ghé xem danh sách sản phẩm và đặt món ngọt phù hợp cho bạn ngay
+              hôm nay.
             </p>
           </div>
 
-          <Link
-            to="/products"
-            className="home-cta-button"
-          >
+          <Link to="/products" className="home-cta-button">
             Mua sắm ngay
           </Link>
         </div>
@@ -394,4 +420,3 @@ export default function Home() {
     </main>
   );
 }
-

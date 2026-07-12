@@ -1,9 +1,4 @@
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useState,
-} from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 
 import authService from "../services/authService";
 
@@ -49,6 +44,9 @@ export function AuthProvider({ children }) {
 
   const login = async (email, password) => {
     const data = await authService.login(email, password);
+    if (data.success === false) {
+      throw new Error(data.message || "Đăng nhập thất bại.");
+    }
 
     const token = data.token;
 

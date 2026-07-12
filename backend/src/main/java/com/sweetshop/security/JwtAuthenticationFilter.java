@@ -46,25 +46,23 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String path = request.getRequestURI();
         String method = request.getMethod();
 
-        if (isPublicRequest(method, path)) {
-            filterChain.doFilter(request, response);
-            return;
-        }
-
         String authorizationHeader =
                 request.getHeader(HttpHeaders.AUTHORIZATION);
 
         System.out.println("===== JWT FILTER =====");
         System.out.println("Path: " + path);
         System.out.println("Method: " + method);
-        System.out.println(
-                "Has Bearer: " +
-                        (authorizationHeader != null &&
-                                authorizationHeader.startsWith("Bearer "))
-        );
+        System.out.println("Has Bearer: "
+                + (authorizationHeader != null
+                && authorizationHeader.startsWith("Bearer ")));
 
-        if (authorizationHeader == null ||
-                !authorizationHeader.startsWith("Bearer ")) {
+        if (isPublicRequest(method, path)) {
+            filterChain.doFilter(request, response);
+            return;
+        }
+
+        if (authorizationHeader == null
+                || !authorizationHeader.startsWith("Bearer ")) {
 
             SecurityContextHolder.clearContext();
             filterChain.doFilter(request, response);
@@ -93,15 +91,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     token,
                     user.getEmail());
 
-            boolean userEnabled =
-                    user.getEnabled() == null ||
-                            Boolean.TRUE.equals(user.getEnabled());
+            boolean userEnabled = user.getEnabled() == null
+                    || Boolean.TRUE.equals(user.getEnabled());
 
             String roleName = "CUSTOMER";
 
-            if (user.getRole() != null &&
-                    user.getRole().getName() != null &&
-                    !user.getRole().getName().isBlank()) {
+            if (user.getRole() != null
+                    && user.getRole().getName() != null
+                    && !user.getRole().getName().isBlank()) {
 
                 roleName = user.getRole()
                         .getName()
@@ -133,9 +130,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                         .getContext()
                         .setAuthentication(authentication);
 
-                System.out.println(
-                        "Authentication set: " +
-                                authority.getAuthority());
+                System.out.println("Authentication set: "
+                        + authority.getAuthority());
             } else {
                 SecurityContextHolder.clearContext();
             }
@@ -169,28 +165,35 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             return true;
         }
 
-        if ("GET".equalsIgnoreCase(method) &&
-                path.startsWith("/api/products")) {
-
+        if (path.equals("/favicon.ico")
+                || path.startsWith("/.well-known/")) {
             return true;
         }
 
-        if ("GET".equalsIgnoreCase(method) &&
-                path.startsWith("/api/categories")) {
-
+        if ("GET".equalsIgnoreCase(method)
+                && path.startsWith("/api/products")) {
             return true;
         }
 
-        if ("POST".equalsIgnoreCase(method) &&
-                path.equals("/api/contacts")) {
-
+        if ("GET".equalsIgnoreCase(method)
+                && path.startsWith("/api/categories")) {
             return true;
         }
 
-        if ("GET".equalsIgnoreCase(method) &&
-                (path.equals("/api/payments/vnpay/return") ||
-                        path.equals("/api/payments/vnpay/ipn"))) {
+        if ("GET".equalsIgnoreCase(method)
+                && path.startsWith("/api/posts")
+                && !path.startsWith("/api/posts/admin")) {
+            return true;
+        }
 
+        if ("POST".equalsIgnoreCase(method)
+                && path.equals("/api/contacts")) {
+            return true;
+        }
+
+        if ("GET".equalsIgnoreCase(method)
+                && (path.equals("/api/payments/vnpay/return")
+                || path.equals("/api/payments/vnpay/ipn"))) {
             return true;
         }
 

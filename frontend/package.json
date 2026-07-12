@@ -5,8 +5,10 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@ckeditor/ckeditor5-react": "^11.2.0",
     "@vitejs/plugin-react": "latest",
     "axios": "latest",
+    "ckeditor5": "^48.3.0",
     "react": "latest",
     "react-dom": "latest",
     "react-icons": "^5.7.0",

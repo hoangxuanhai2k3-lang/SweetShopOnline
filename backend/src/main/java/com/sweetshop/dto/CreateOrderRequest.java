@@ -6,6 +6,8 @@ import jakarta.validation.constraints.Pattern;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.util.List;
+
 @Getter
 @Setter
 public class CreateOrderRequest {
@@ -24,4 +26,13 @@ public class CreateOrderRequest {
      * COD hoặc VNPAY.
      */
     private String paymentMethod;
+    private List<Long> selectedCartItemIds;
+
+    public List<Long> getSelectedCartItemIds() {
+        return selectedCartItemIds;
+    }
+
+    public void setSelectedCartItemIds(List<Long> selectedCartItemIds) {
+        this.selectedCartItemIds = selectedCartItemIds;
+    }
 }

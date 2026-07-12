@@ -42,12 +42,12 @@ const normalizeUploadResponse = (data) => {
 
 const productService = {
   getActiveProducts: async () => {
-    const response = await api.get("/products");
+    const response = await api.get("/products/active");
     return response.data;
   },
 
   getAllActiveProducts: async () => {
-    const response = await api.get("/products");
+    const response = await api.get("/products/active");
     return response.data;
   },
 
@@ -58,6 +58,33 @@ const productService = {
 
   getAllProducts: async () => {
     const response = await api.get("/products");
+    return response.data;
+  },
+
+  getBestSellingProducts: async () => {
+    const response = await api.get("/products/best-selling");
+    return response.data;
+  },
+  getLatestProducts: async () => {
+    const response = await api.get("/products/latest");
+    return response.data;
+  },
+
+  getProductsByPrice: async (minPrice, maxPrice) => {
+    const params = {};
+
+    if (minPrice !== "" && minPrice !== null && minPrice !== undefined) {
+      params.minPrice = Number(minPrice);
+    }
+
+    if (maxPrice !== "" && maxPrice !== null && maxPrice !== undefined) {
+      params.maxPrice = Number(maxPrice);
+    }
+
+    const response = await api.get("/products/filter-price", {
+      params,
+    });
+
     return response.data;
   },
 

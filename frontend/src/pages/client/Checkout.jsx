@@ -1,8 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import {
-  Navigate,
-  useNavigate,
-} from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
 
 import { useAuth } from "../../context/AuthContext";
 import { useCart } from "../../context/CartContext";
@@ -15,11 +12,7 @@ export default function Checkout() {
 
   const { user, isLoggedIn } = useAuth();
 
-  const {
-    cart,
-    loadingCart,
-    loadCart,
-  } = useCart();
+  const { cart, loadingCart, loadCart } = useCart();
 
   /*
    * Biến này dùng để ngăn Checkout tự chuyển
@@ -34,8 +27,7 @@ export default function Checkout() {
     paymentMethod: "COD",
   });
 
-  const [submitting, setSubmitting] =
-    useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   const [error, setError] = useState("");
 
@@ -43,23 +35,22 @@ export default function Checkout() {
     if (user) {
       setFormData((previous) => ({
         ...previous,
-        customerName:
-          user.fullName || "",
-        phone:
-          user.phone || "",
-        address:
-          user.address || "",
+        customerName: user.fullName || "",
+        phone: user.phone || "",
+        address: user.address || "",
       }));
     }
   }, [user]);
 
   if (!isLoggedIn) {
-    return (
-      <Navigate
-        to="/login"
-        replace
-      />
-    );
+    return <Navigate to="/login" replace />;
+  }
+  const role = String(user?.role || "")
+    .trim()
+    .toUpperCase();
+
+  if (role === "ADMIN") {
+    return <Navigate to="/admin" replace />;
   }
 
   /*
@@ -69,32 +60,41 @@ export default function Checkout() {
    * Sau khi Backend tạo đơn, giỏ hàng đã bị xóa.
    * Không được chuyển trang trong lúc đang tạo URL VNPAY.
    */
+  const selectedCartItemIds = JSON.parse(
+    localStorage.getItem("selectedCartItemIds") || "[]",
+  );
+
+  const selectedItems = (cart?.items || []).filter((item) =>
+    selectedCartItemIds.includes(item.cartItemId),
+  );
+
+  const selectedTotalQuantity = selectedItems.reduce(
+    (total, item) => total + Number(item.quantity || 0),
+    0,
+  );
+
+  const selectedTotalAmount = selectedItems.reduce((total, item) => {
+    const subtotal =
+      item.subtotal || Number(item.price || 0) * Number(item.quantity || 0);
+
+    return total + Number(subtotal || 0);
+  }, 0);
+
   if (
     !loadingCart &&
     !submitting &&
     !orderCreatedRef.current &&
-    (!cart?.items ||
-      cart.items.length === 0)
+    (!cart?.items || cart.items.length === 0 || selectedItems.length === 0)
   ) {
-    return (
-      <Navigate
-        to="/cart"
-        replace
-      />
-    );
+    return <Navigate to="/cart" replace />;
   }
 
   const formatPrice = (price) => {
-    return Number(price || 0).toLocaleString(
-      "vi-VN",
-    );
+    return Number(price || 0).toLocaleString("vi-VN");
   };
 
   const handleChange = (event) => {
-    const {
-      name,
-      value,
-    } = event.target;
+    const { name, value } = event.target;
 
     setFormData((previous) => ({
       ...previous,
@@ -115,11 +115,7 @@ export default function Checkout() {
       return "Vui lòng nhập số điện thoại.";
     }
 
-    if (
-      !/^0[0-9]{9}$/.test(
-        formData.phone.trim(),
-      )
-    ) {
+    if (!/^0[0-9]{9}$/.test(formData.phone.trim())) {
       return "Số điện thoại phải gồm 10 chữ số và bắt đầu bằng 0.";
     }
 
@@ -140,8 +136,7 @@ export default function Checkout() {
   const handleSubmit = async (event) => {
     event.preventDefault();
 
-    const validationMessage =
-      validateForm();
+    const validationMessage = validateForm();
 
     if (validationMessage) {
       setError(validationMessage);
@@ -155,20 +150,13 @@ export default function Checkout() {
       /*
        * Tạo đơn hàng.
        */
-      const order =
-        await orderService.createOrder({
-          customerName:
-            formData.customerName.trim(),
-
-          phone:
-            formData.phone.trim(),
-
-          address:
-            formData.address.trim(),
-
-          paymentMethod:
-            formData.paymentMethod,
-        });
+      const order = await orderService.createOrder({
+        customerName: formData.customerName.trim(),
+        phone: formData.phone.trim(),
+        address: formData.address.trim(),
+        paymentMethod: formData.paymentMethod,
+        selectedCartItemIds,
+      });
 
       /*
        * Đánh dấu đã tạo đơn để Checkout
@@ -181,35 +169,27 @@ export default function Checkout() {
        * Phải tạo URL VNPAY trước.
        * Không gọi loadCart() trước bước này.
        */
-      if (
-        formData.paymentMethod === "VNPAY"
-      ) {
-        const paymentData =
-          await paymentService
-            .createVnpayPayment(
-              order.orderId,
-            );
+      if (formData.paymentMethod === "VNPAY") {
+        const paymentData = await paymentService.createVnpayPayment(
+          order.orderId,
+        );
 
         if (!paymentData?.paymentUrl) {
-          throw new Error(
-            "Backend không trả về đường dẫn thanh toán VNPAY.",
-          );
+          throw new Error("Backend không trả về đường dẫn thanh toán VNPAY.");
         }
 
         /*
          * Lưu mã đơn để có thể kiểm tra
          * nếu người dùng quay lại website.
          */
-        sessionStorage.setItem(
-          "pendingVnpayOrderId",
-          String(order.orderId),
-        );
+        sessionStorage.setItem("pendingVnpayOrderId", String(order.orderId));
 
         /*
          * Chuyển ngay sang VNPAY Sandbox.
          */
-        window.location.href =
-          paymentData.paymentUrl;
+        localStorage.removeItem("selectedCartItemIds");
+
+        window.location.href = paymentData.paymentUrl;
 
         return;
       }
@@ -220,21 +200,15 @@ export default function Checkout() {
        * đến trang đặt hàng thành công.
        */
       await loadCart();
-
-      navigate(
-        `/order-success/${order.orderId}`,
-        {
-          replace: true,
-          state: {
-            order,
-          },
+      localStorage.removeItem("selectedCartItemIds");
+      navigate(`/order-success/${order.orderId}`, {
+        replace: true,
+        state: {
+          order,
         },
-      );
+      });
     } catch (err) {
-      console.error(
-        "Lỗi đặt hàng hoặc thanh toán:",
-        err,
-      );
+      console.error("Lỗi đặt hàng hoặc thanh toán:", err);
 
       /*
        * Nếu tạo đơn đã thành công nhưng bước
@@ -262,9 +236,7 @@ export default function Checkout() {
   if (loadingCart) {
     return (
       <main className="container checkout-page">
-        <p className="message">
-          Đang tải thông tin đơn hàng...
-        </p>
+        <p className="message">Đang tải thông tin đơn hàng...</p>
       </main>
     );
   }
@@ -272,57 +244,36 @@ export default function Checkout() {
   return (
     <main className="container checkout-page">
       <div className="checkout-heading">
-        <span className="checkout-eyebrow">
-          SweetShop Checkout
-        </span>
+        <span className="checkout-eyebrow">SweetShop Checkout</span>
 
         <h2>Thông tin đặt hàng</h2>
 
-        <p>
-          Kiểm tra thông tin người nhận và lựa
-          chọn phương thức thanh toán.
-        </p>
+        <p>Kiểm tra thông tin người nhận và lựa chọn phương thức thanh toán.</p>
       </div>
 
-      {error && (
-        <div className="form-message error-message">
-          {error}
-        </div>
-      )}
+      {error && <div className="form-message error-message">{error}</div>}
 
       <div className="checkout-layout">
-        <form
-          className="checkout-form"
-          onSubmit={handleSubmit}
-        >
+        <form className="checkout-form" onSubmit={handleSubmit}>
           <section className="checkout-form-section">
             <div className="checkout-section-heading">
               <span>01</span>
 
               <div>
-                <h3>
-                  Thông tin người nhận
-                </h3>
+                <h3>Thông tin người nhận</h3>
 
-                <p>
-                  Nhập chính xác thông tin giao
-                  hàng.
-                </p>
+                <p>Nhập chính xác thông tin giao hàng.</p>
               </div>
             </div>
 
             <div className="form-group">
-              <label htmlFor="customerName">
-                Tên người nhận
-              </label>
+              <label htmlFor="customerName">Tên người nhận</label>
 
               <input
                 id="customerName"
                 name="customerName"
                 type="text"
-                value={
-                  formData.customerName
-                }
+                value={formData.customerName}
                 onChange={handleChange}
                 placeholder="Nhập tên người nhận"
                 disabled={submitting}
@@ -330,9 +281,7 @@ export default function Checkout() {
             </div>
 
             <div className="form-group">
-              <label htmlFor="phone">
-                Số điện thoại
-              </label>
+              <label htmlFor="phone">Số điện thoại</label>
 
               <input
                 id="phone"
@@ -348,9 +297,7 @@ export default function Checkout() {
             </div>
 
             <div className="form-group">
-              <label htmlFor="address">
-                Địa chỉ nhận hàng
-              </label>
+              <label htmlFor="address">Địa chỉ nhận hàng</label>
 
               <textarea
                 id="address"
@@ -369,111 +316,73 @@ export default function Checkout() {
               <span>02</span>
 
               <div>
-                <h3>
-                  Phương thức thanh toán
-                </h3>
+                <h3>Phương thức thanh toán</h3>
 
-                <p>
-                  Chọn cách thanh toán phù hợp.
-                </p>
+                <p>Chọn cách thanh toán phù hợp.</p>
               </div>
             </div>
 
             <div className="payment-method-options">
               <label
                 className={`payment-option ${
-                  formData.paymentMethod ===
-                  "COD"
-                    ? "selected"
-                    : ""
+                  formData.paymentMethod === "COD" ? "selected" : ""
                 }`}
               >
                 <input
                   type="radio"
                   name="paymentMethod"
                   value="COD"
-                  checked={
-                    formData.paymentMethod ===
-                    "COD"
-                  }
+                  checked={formData.paymentMethod === "COD"}
                   onChange={handleChange}
                   disabled={submitting}
                 />
 
-                <span className="payment-option-icon cod">
-                  COD
-                </span>
+                <span className="payment-option-icon cod">COD</span>
 
                 <span className="payment-option-content">
-                  <strong>
-                    Thanh toán khi nhận hàng
-                  </strong>
+                  <strong>Thanh toán khi nhận hàng</strong>
 
-                  <small>
-                    Thanh toán bằng tiền mặt khi
-                    nhận sản phẩm.
-                  </small>
+                  <small>Thanh toán bằng tiền mặt khi nhận sản phẩm.</small>
                 </span>
 
-                <span className="payment-option-check">
-                  ✓
-                </span>
+                <span className="payment-option-check">✓</span>
               </label>
 
               <label
                 className={`payment-option ${
-                  formData.paymentMethod ===
-                  "VNPAY"
-                    ? "selected"
-                    : ""
+                  formData.paymentMethod === "VNPAY" ? "selected" : ""
                 }`}
               >
                 <input
                   type="radio"
                   name="paymentMethod"
                   value="VNPAY"
-                  checked={
-                    formData.paymentMethod ===
-                    "VNPAY"
-                  }
+                  checked={formData.paymentMethod === "VNPAY"}
                   onChange={handleChange}
                   disabled={submitting}
                 />
 
-                <span className="payment-option-icon vnpay">
-                  VNPAY
-                </span>
+                <span className="payment-option-icon vnpay">VNPAY</span>
 
                 <span className="payment-option-content">
-                  <strong>
-                    Thanh toán trực tuyến qua
-                    VNPAY
-                  </strong>
+                  <strong>Thanh toán trực tuyến qua VNPAY</strong>
 
                   <small>
-                    Thanh toán an toàn trên môi
-                    trường VNPAY Sandbox.
+                    Thanh toán an toàn trên môi trường VNPAY Sandbox.
                   </small>
                 </span>
 
-                <span className="payment-option-check">
-                  ✓
-                </span>
+                <span className="payment-option-check">✓</span>
               </label>
             </div>
 
-            {formData.paymentMethod ===
-              "VNPAY" && (
+            {formData.paymentMethod === "VNPAY" && (
               <div className="vnpay-notice">
-                <strong>
-                  Lưu ý khi thanh toán VNPAY
-                </strong>
+                <strong>Lưu ý khi thanh toán VNPAY</strong>
 
                 <p>
-                  Sau khi xác nhận, bạn sẽ được
-                  chuyển sang trang VNPAY Sandbox
-                  để thực hiện giao dịch thử
-                  nghiệm.
+                  Sau khi xác nhận, bạn sẽ được chuyển sang trang VNPAY Sandbox
+                  để thực hiện giao dịch thử nghiệm.
                 </p>
               </div>
             )}
@@ -486,8 +395,7 @@ export default function Checkout() {
           >
             {submitting
               ? "Đang chuyển đến VNPAY..."
-              : formData.paymentMethod ===
-                  "VNPAY"
+              : formData.paymentMethod === "VNPAY"
                 ? "Đặt hàng và thanh toán VNPAY"
                 : "Xác nhận đặt hàng COD"}
           </button>
@@ -501,43 +409,25 @@ export default function Checkout() {
           </div>
 
           <div className="checkout-products">
-            {(cart?.items || []).map(
-              (item) => (
-                <div
-                  key={item.cartItemId}
-                  className="checkout-product"
-                >
-                  <div>
-                    <strong>
-                      {item.productName}
-                    </strong>
+            {selectedItems.map((item) => (
+              <div key={item.cartItemId} className="checkout-product">
+                <div>
+                  <strong>{item.productName}</strong>
 
-                    <p>
-                      {item.quantity} ×{" "}
-                      {formatPrice(
-                        item.price,
-                      )}{" "}
-                      đ
-                    </p>
-                  </div>
-
-                  <strong>
-                    {formatPrice(
-                      item.subtotal,
-                    )}{" "}
-                    đ
-                  </strong>
+                  <p>
+                    {item.quantity} × {formatPrice(item.price)} đ
+                  </p>
                 </div>
-              ),
-            )}
+
+                <strong>{formatPrice(item.subtotal)} đ</strong>
+              </div>
+            ))}
           </div>
 
           <div className="checkout-total-row">
             <span>Tổng số lượng</span>
 
-            <strong>
-              {cart?.totalQuantity || 0} sản phẩm
-            </strong>
+            <strong>{selectedTotalQuantity} sản phẩm</strong>
           </div>
 
           <div className="checkout-total-row">
@@ -549,22 +439,14 @@ export default function Checkout() {
           <div className="checkout-total-row final">
             <span>Tổng thanh toán</span>
 
-            <strong>
-              {formatPrice(
-                cart?.totalAmount,
-              )}{" "}
-              đ
-            </strong>
+            <strong>{formatPrice(selectedTotalAmount)} đ</strong>
           </div>
 
           <div className="checkout-payment-summary">
-            <span>
-              Phương thức đã chọn
-            </span>
+            <span>Phương thức đã chọn</span>
 
             <strong>
-              {formData.paymentMethod ===
-              "VNPAY"
+              {formData.paymentMethod === "VNPAY"
                 ? "Thanh toán VNPAY"
                 : "Thanh toán COD"}
             </strong>

@@ -23,8 +23,17 @@ api.interceptors.request.use(
     );
 
     if (!isPublicUrl && token) {
-      config.headers.Authorization = `Bearer ${token}`;
+      config.headers.Authorization = token.startsWith("Bearer ")
+        ? token
+        : `Bearer ${token}`;
     }
+
+    console.log("REQUEST:", {
+      url: config.url,
+      method: config.method,
+      hasToken: Boolean(token),
+      authorization: config.headers.Authorization ? "Có token" : "Không có token",
+    });
 
     return config;
   },
@@ -34,12 +43,9 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    const requestUrl = error.config?.url || "";
-    const status = error.response?.status;
-
     console.error("API ERROR:", {
-      url: requestUrl,
-      status,
+      url: error.config?.url,
+      status: error.response?.status,
       message: error.response?.data?.message,
     });
 

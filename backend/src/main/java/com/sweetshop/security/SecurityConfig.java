@@ -76,6 +76,8 @@ public class SecurityConfig {
                                                                 "/uploads/**")
                                                 .permitAll()
 
+                                                .requestMatchers(HttpMethod.POST, "/api/ckeditor/upload")
+                                                .hasRole("ADMIN")
                                                 /*
                                                  * Upload ảnh chỉ dành cho ADMIN.
                                                  *
@@ -89,6 +91,16 @@ public class SecurityConfig {
                                                                 "/api/uploads",
                                                                 "/api/uploads/**")
                                                 .hasRole("ADMIN")
+                                                /*
+                                                 * Cho phép trình duyệt lấy favicon và file devtools.
+                                                 */
+                                                .requestMatchers(
+                                                                "/favicon.ico",
+                                                                "/.well-known/**")
+                                                .permitAll()
+
+                                                .requestMatchers("/error")
+                                                .permitAll()
 
                                                 /*
                                                  * Khách hàng được xem sản phẩm.
@@ -96,7 +108,8 @@ public class SecurityConfig {
                                                 .requestMatchers(
                                                                 HttpMethod.GET,
                                                                 "/api/products",
-                                                                "/api/products/**")
+                                                                "/api/products/**",
+                                                                "/uploads/**")
                                                 .permitAll()
 
                                                 /*
@@ -124,6 +137,12 @@ public class SecurityConfig {
                                                                 "/api/payments/vnpay/return",
                                                                 "/api/payments/vnpay/ipn")
                                                 .permitAll()
+
+                                                /*
+                                                 * Xóa người dùng chỉ dành cho ADMIN.
+                                                 */
+                                                .requestMatchers(HttpMethod.DELETE, "/api/admin/users/**")
+                                                .hasRole("ADMIN")
 
                                                 /*
                                                  * Toàn bộ API quản trị.
@@ -192,6 +211,29 @@ public class SecurityConfig {
                                                 .requestMatchers(
                                                                 "/api/cart",
                                                                 "/api/cart/**")
+                                                .permitAll()
+                                                /*
+                                                 * Admin quản lý bài viết.
+                                                 * Phải đặt trước rule public /api/posts/**
+                                                 * để tránh /api/posts/admin bị public.
+                                                 */
+                                                .requestMatchers(HttpMethod.GET,
+                                                                "/api/posts/admin",
+                                                                "/api/posts/admin/**")
+                                                .hasRole("ADMIN")
+                                                .requestMatchers(HttpMethod.POST, "/api/posts")
+                                                .hasRole("ADMIN")
+                                                .requestMatchers(HttpMethod.PUT, "/api/posts/**")
+                                                .hasRole("ADMIN")
+                                                .requestMatchers(HttpMethod.DELETE, "/api/posts/**")
+                                                .hasRole("ADMIN")
+
+                                                /*
+                                                 * Khách hàng được xem bài viết đang hiển thị.
+                                                 */
+                                                .requestMatchers(HttpMethod.GET,
+                                                                "/api/posts",
+                                                                "/api/posts/**")
                                                 .permitAll()
 
                                                 /*

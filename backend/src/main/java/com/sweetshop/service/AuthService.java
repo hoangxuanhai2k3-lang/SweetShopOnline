@@ -33,7 +33,9 @@ public class AuthService {
         this.jwtService = jwtService;
     }
 
-    // Đăng ký tài khoản
+    /*
+     * Đăng ký tài khoản khách hàng.
+     */
     public AuthResponse register(RegisterRequest request) {
 
         String email = request.getEmail()
@@ -64,6 +66,7 @@ public class AuthService {
         user.setPhone(request.getPhone());
         user.setAddress(request.getAddress());
         user.setEnabled(true);
+        user.setDeleted(false);
         user.setRole(customerRole);
 
         User savedUser = userRepository.save(user);
@@ -76,7 +79,9 @@ public class AuthService {
                 savedUser.getRole().getName());
     }
 
-    // Đăng nhập
+    /*
+     * Đăng nhập.
+     */
     public LoginResponse login(LoginRequest request) {
 
         String email = request.getEmail()
@@ -87,6 +92,17 @@ public class AuthService {
                 .orElseThrow(() -> new RuntimeException(
                         "Email hoặc mật khẩu không đúng"));
 
+        /*
+         * Không cho tài khoản đã xóa mềm đăng nhập.
+         */
+        if (Boolean.TRUE.equals(user.getDeleted())) {
+            throw new RuntimeException(
+                    "Tài khoản này đã bị xóa và không thể đăng nhập");
+        }
+
+        /*
+         * Không cho tài khoản bị khóa đăng nhập.
+         */
         if (!Boolean.TRUE.equals(user.getEnabled())) {
             throw new RuntimeException(
                     "Tài khoản đã bị khóa");

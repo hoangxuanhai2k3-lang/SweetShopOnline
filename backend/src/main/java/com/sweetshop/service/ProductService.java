@@ -1,25 +1,34 @@
 package com.sweetshop.service;
 
+import com.sweetshop.dto.BestSellingProductResponse;
 import com.sweetshop.entity.Category;
 import com.sweetshop.entity.Product;
 import com.sweetshop.repository.CategoryRepository;
+import com.sweetshop.repository.OrderDetailRepository;
 import com.sweetshop.repository.ProductRepository;
+
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+
+import java.math.BigDecimal;
 
 @Service
 public class ProductService {
 
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
+    private final OrderDetailRepository orderDetailRepository;
 
     public ProductService(
             ProductRepository productRepository,
-            CategoryRepository categoryRepository) {
+            CategoryRepository categoryRepository,
+            OrderDetailRepository orderDetailRepository) {
 
         this.productRepository = productRepository;
         this.categoryRepository = categoryRepository;
+        this.orderDetailRepository = orderDetailRepository;
     }
 
     // Lấy tất cả sản phẩm
@@ -102,5 +111,38 @@ public class ProductService {
     public List<Product> searchProducts(String keyword) {
         return productRepository
                 .findByNameContainingIgnoreCaseAndStatusTrue(keyword);
+    }
+
+    // Lấy 3 sản phẩm bán chạy nhất
+    public List<BestSellingProductResponse> getBestSellingProducts() {
+        return orderDetailRepository.findTopBestSellingProducts(
+                PageRequest.of(0, 3));
+    }
+
+    // Lấy 3 sản phẩm mới nhất
+    public List<Product> getLatestProducts() {
+        return productRepository.findTop3ByStatusTrueOrderByIdDesc();
+    }
+
+    // Lọc sản phẩm đang hoạt động theo khoảng giá
+    public List<Product> filterProductsByPrice(BigDecimal minPrice, BigDecimal maxPrice) {
+
+        if (minPrice == null && maxPrice == null) {
+            return getActiveProducts();
+        }
+
+        if (minPrice != null && maxPrice != null) {
+            if (minPrice.compareTo(maxPrice) > 0) {
+                throw new RuntimeException("Giá thấp nhất không được lớn hơn giá cao nhất");
+            }
+
+            return productRepository.findByStatusTrueAndPriceBetween(minPrice, maxPrice);
+        }
+
+        if (minPrice != null) {
+            return productRepository.findByStatusTrueAndPriceGreaterThanEqual(minPrice);
+        }
+
+        return productRepository.findByStatusTrueAndPriceLessThanEqual(maxPrice);
     }
 }

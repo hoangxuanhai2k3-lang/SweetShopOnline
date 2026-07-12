@@ -25,45 +25,40 @@ export default function Login() {
 
     setError("");
   };
-const handleSubmit = async (event) => {
-  event.preventDefault();
+  const handleSubmit = async (event) => {
+    event.preventDefault();
 
-  setSubmitting(true);
-  setError("");
+    setSubmitting(true);
+    setError("");
 
-  try {
-    const loginData = await login(
-      formData.email.trim(),
-      formData.password,
-    );
+    try {
+      const loginData = await login(formData.email.trim(), formData.password);
 
-    const role = String(loginData.role || "")
-      .trim()
-      .toUpperCase();
+      const role = String(loginData.role || "")
+        .trim()
+        .toUpperCase();
 
-    if (role === "ADMIN") {
-      navigate("/admin");
-    } else {
-      navigate("/");
+      if (role === "ADMIN") {
+        navigate("/admin");
+      } else {
+        navigate("/");
+      }
+    } catch (err) {
+      if (err.message === "Network Error") {
+        setError(
+          "Không kết nối được Backend. Vui lòng kiểm tra Spring Boot đã chạy chưa.",
+        );
+      } else {
+        setError(
+          err.response?.data?.message ||
+            err.message ||
+            "Email hoặc mật khẩu không đúng.",
+        );
+      }
+    } finally {
+      setSubmitting(false);
     }
-  } catch (err) {
-    console.error("Lỗi đăng nhập:", err);
-
-    if (err.message === "Network Error") {
-      setError(
-        "Không kết nối được Backend. Vui lòng kiểm tra Spring Boot đã chạy chưa.",
-      );
-    } else {
-      setError(
-        err.response?.data?.message ||
-          err.message ||
-          "Email hoặc mật khẩu không đúng.",
-      );
-    }
-  } finally {
-    setSubmitting(false);
-  }
-};
+  };
 
   return (
     <main className="auth-page">
@@ -116,6 +111,12 @@ const handleSubmit = async (event) => {
 
         <p className="auth-footer-text">
           Chưa có tài khoản? <Link to="/register">Đăng ký</Link>
+        </p>
+        <p className="auth-footer-text">
+          <Link to="/admin/login">Đăng nhập quản trị →</Link>
+        </p>
+        <p className="auth-footer-text">
+          <Link to="/forgot-password">Quên mật khẩu?</Link>
         </p>
       </section>
     </main>

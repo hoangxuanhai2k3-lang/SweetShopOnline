@@ -9,6 +9,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -49,8 +50,7 @@ public class AdminUserController {
             @PathVariable Long userId) {
 
         return ResponseEntity.ok(
-                adminUserService.getUserById(
-                        userId));
+                adminUserService.getUserById(userId));
     }
 
     /*
@@ -68,5 +68,17 @@ public class AdminUserController {
                 request);
 
         return ResponseEntity.ok(response);
+    }
+
+    /*
+     * Xóa người dùng.
+     */
+    @DeleteMapping("/{userId}")
+    public ResponseEntity<String> deleteUser(
+            @PathVariable Long userId) {
+
+        adminUserService.deleteUser(userId);
+
+        return ResponseEntity.ok("Xóa người dùng thành công");
     }
 }
