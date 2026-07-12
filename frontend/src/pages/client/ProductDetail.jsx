@@ -1,15 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
-import { useAuth } from "../../context/AuthContext";
+import { useCart } from "../../context/CartContext";
 import productService from "../../services/productService";
-import cartService from "../../services/cartService";
 
 export default function ProductDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
 
-  const { isLoggedIn } = useAuth();
+  const { addToCart } = useCart();
 
   const [product, setProduct] = useState(null);
   const [quantity, setQuantity] = useState(1);
@@ -40,8 +39,7 @@ export default function ProductDetail() {
         console.error("Lỗi tải chi tiết sản phẩm:", err);
 
         setError(
-          err.response?.data?.message ||
-            "Không thể tải thông tin sản phẩm.",
+          err.response?.data?.message || "Không thể tải thông tin sản phẩm.",
         );
       } finally {
         setLoading(false);
@@ -91,75 +89,66 @@ export default function ProductDetail() {
       return;
     }
 
-    setQuantity((previous) =>
-      Math.min(stockQuantity, previous + 1),
-    );
+    setQuantity((previous) => Math.min(stockQuantity, previous + 1));
   };
-const handleAddToCart = async () => {
-  const token = localStorage.getItem("token");
+  const handleAddToCart = async () => {
+    const token = localStorage.getItem("token");
 
-
-  if (!token) {
-    setMessage("");
-    setError("Vui lòng đăng nhập để thêm sản phẩm vào giỏ hàng.");
-    navigate("/login");
-    return false;
-  }
-
-  if (!product?.id) {
-    setMessage("");
-    setError("Không tìm thấy sản phẩm.");
-    return false;
-  }
-
-  if (outOfStock) {
-    setMessage("");
-    setError("Sản phẩm hiện đã hết hàng.");
-    return false;
-  }
-
-  if (quantity > stockQuantity) {
-    setMessage("");
-    setError(`Chỉ còn ${stockQuantity} sản phẩm trong kho.`);
-    return false;
-  }
-
-  try {
-    setAdding(true);
-    setMessage("");
-    setError("");
-
-    const cartData = await cartService.addItem(
-      product.id,
-      quantity,
-    );
-
-   
-
-    setMessage(`Đã thêm ${quantity} sản phẩm vào giỏ hàng.`);
-    return true;
-  } catch (err) {
-    console.error("Lỗi thêm sản phẩm vào giỏ:", err);
-
-    setMessage("");
-
-    if (err.response?.status === 401) {
-      setError(
-        "Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.",
-      );
+    if (!token) {
+      setMessage("");
+      setError("Vui lòng đăng nhập để thêm sản phẩm vào giỏ hàng.");
+      navigate("/login");
       return false;
     }
 
-    setError(
-      err.response?.data?.message ||
-        "Không thể thêm sản phẩm vào giỏ hàng.",
-    );
+    if (!product?.id) {
+      setMessage("");
+      setError("Không tìm thấy sản phẩm.");
+      return false;
+    }
 
-    return false;
-  } finally {
-    setAdding(false);
-  }
-};
+    if (outOfStock) {
+      setMessage("");
+      setError("Sản phẩm hiện đã hết hàng.");
+      return false;
+    }
+
+    if (quantity > stockQuantity) {
+      setMessage("");
+      setError(`Chỉ còn ${stockQuantity} sản phẩm trong kho.`);
+      return false;
+    }
+
+    try {
+      setAdding(true);
+      setMessage("");
+      setError("");
+
+      await addToCart(product.id, quantity);
+
+      setMessage(`Đã thêm ${quantity} sản phẩm vào giỏ hàng.`);
+      return true;
+    } catch (err) {
+      console.error("Lỗi thêm sản phẩm vào giỏ:", err);
+
+      setMessage("");
+
+      if (err.response?.status === 401) {
+        setError(
+          "Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.",
+        );
+        return false;
+      }
+
+      setError(
+        err.response?.data?.message || "Không thể thêm sản phẩm vào giỏ hàng.",
+      );
+
+      return false;
+    } finally {
+      setAdding(false);
+    }
+  };
 
   const handleBuyNow = async () => {
     const success = await handleAddToCart();
@@ -191,9 +180,7 @@ const handleAddToCart = async () => {
   if (error && !product) {
     return (
       <main className="container product-detail-page">
-        <div className="form-message error-message">
-          {error}
-        </div>
+        <div className="form-message error-message">{error}</div>
 
         <Link to="/products" className="product-detail-back">
           Quay lại danh sách sản phẩm
@@ -216,17 +203,9 @@ const handleAddToCart = async () => {
         <strong>{product.name}</strong>
       </div>
 
-      {message && (
-        <div className="form-message success-message">
-          {message}
-        </div>
-      )}
+      {message && <div className="form-message success-message">{message}</div>}
 
-      {error && (
-        <div className="form-message error-message">
-          {error}
-        </div>
-      )}
+      {error && <div className="form-message error-message">{error}</div>}
 
       <section className="product-detail-layout">
         <div className="product-detail-image">
@@ -257,14 +236,8 @@ const handleAddToCart = async () => {
           <div className="product-detail-stock">
             <span>Tình trạng:</span>
 
-            <strong
-              className={
-                outOfStock ? "out-of-stock" : "in-stock"
-              }
-            >
-              {outOfStock
-                ? "Hết hàng"
-                : `Còn ${stockQuantity} sản phẩm`}
+            <strong className={outOfStock ? "out-of-stock" : "in-stock"}>
+              {outOfStock ? "Hết hàng" : `Còn ${stockQuantity} sản phẩm`}
             </strong>
           </div>
 

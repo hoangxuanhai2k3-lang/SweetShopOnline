@@ -25,52 +25,45 @@ export default function Login() {
 
     setError("");
   };
+const handleSubmit = async (event) => {
+  event.preventDefault();
 
-  const handleSubmit = async (event) => {
-    event.preventDefault();
+  setSubmitting(true);
+  setError("");
 
-    setSubmitting(true);
-    setError("");
+  try {
+    const loginData = await login(
+      formData.email.trim(),
+      formData.password,
+    );
 
-    try {
-      console.log("FORM LOGIN DATA:", {
-        email: formData.email.trim(),
-        password: formData.password,
-      });
-      
-      const loginData = await login(formData.email.trim(), formData.password);
+    const role = String(loginData.role || "")
+      .trim()
+      .toUpperCase();
 
-      console.log("Đăng nhập thành công:", loginData);
-      console.log("Token đã lưu:", localStorage.getItem("token"));
-      console.log("User đã lưu:", localStorage.getItem("user"));
-
-      const role = String(loginData.role || "")
-        .trim()
-        .toUpperCase();
-
-      if (role === "ADMIN") {
-        navigate("/admin");
-      } else {
-        navigate("/");
-      }
-    } catch (err) {
-      console.error("Lỗi đăng nhập:", err);
-
-      if (err.message === "Network Error") {
-        setError(
-          "Không kết nối được Backend. Vui lòng kiểm tra Spring Boot đã chạy chưa.",
-        );
-      } else {
-        setError(
-          err.response?.data?.message ||
-            err.message ||
-            "Email hoặc mật khẩu không đúng.",
-        );
-      }
-    } finally {
-      setSubmitting(false);
+    if (role === "ADMIN") {
+      navigate("/admin");
+    } else {
+      navigate("/");
     }
-  };
+  } catch (err) {
+    console.error("Lỗi đăng nhập:", err);
+
+    if (err.message === "Network Error") {
+      setError(
+        "Không kết nối được Backend. Vui lòng kiểm tra Spring Boot đã chạy chưa.",
+      );
+    } else {
+      setError(
+        err.response?.data?.message ||
+          err.message ||
+          "Email hoặc mật khẩu không đúng.",
+      );
+    }
+  } finally {
+    setSubmitting(false);
+  }
+};
 
   return (
     <main className="auth-page">

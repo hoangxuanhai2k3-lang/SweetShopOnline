@@ -26,13 +26,6 @@ api.interceptors.request.use(
       config.headers.Authorization = `Bearer ${token}`;
     }
 
-    console.log("API REQUEST:", {
-      url: config.url,
-      method: config.method,
-      hasToken: !!token,
-      hasAuthorization: !!config.headers.Authorization,
-    });
-
     return config;
   },
   (error) => Promise.reject(error),

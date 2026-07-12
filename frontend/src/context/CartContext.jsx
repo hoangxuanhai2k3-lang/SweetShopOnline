@@ -1,9 +1,4 @@
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useState,
-} from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 
 import { useAuth } from "./AuthContext";
 import cartService from "../services/cartService";
@@ -36,8 +31,6 @@ export function CartProvider({ children }) {
 
       const data = await cartService.getCart();
 
-      console.log("LOAD CART THÀNH CÔNG:", data);
-
       setCart(data || emptyCart);
     } catch (error) {
       console.error("Lỗi tải giỏ hàng:", error);
@@ -54,25 +47,11 @@ export function CartProvider({ children }) {
 
   const addToCart = async (productId, quantity = 1) => {
     const token = localStorage.getItem("token");
-
-    console.log("CART CONTEXT ADD:", {
-      productId,
-      quantity,
-      hasToken: !!token,
-      isLoggedIn,
-      user,
-    });
-
     if (!token) {
       throw new Error("Bạn cần đăng nhập để thêm sản phẩm vào giỏ hàng.");
     }
 
-    const data = await cartService.addItem(
-      Number(productId),
-      Number(quantity),
-    );
-
-    console.log("ADD CART THÀNH CÔNG:", data);
+    const data = await cartService.addItem(Number(productId), Number(quantity));
 
     setCart(data || emptyCart);
 
@@ -80,10 +59,7 @@ export function CartProvider({ children }) {
   };
 
   const updateQuantity = async (cartItemId, quantity) => {
-    const data = await cartService.updateItem(
-      cartItemId,
-      Number(quantity),
-    );
+    const data = await cartService.updateItem(cartItemId, Number(quantity));
 
     setCart(data || emptyCart);
 
