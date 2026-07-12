@@ -1,8 +1,5 @@
 import { useState } from "react";
-import {
-  Link,
-  useNavigate,
-} from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 import { useAuth } from "../../context/AuthContext";
 
@@ -15,9 +12,7 @@ export default function Login() {
     password: "",
   });
 
-  const [submitting, setSubmitting] =
-    useState(false);
-
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
   const handleChange = (event) => {
@@ -27,6 +22,8 @@ export default function Login() {
       ...current,
       [name]: value,
     }));
+
+    setError("");
   };
 
   const handleSubmit = async (event) => {
@@ -36,12 +33,22 @@ export default function Login() {
     setError("");
 
     try {
-      const loginData = await login(
-        formData.email,
-        formData.password,
-      );
+      console.log("FORM LOGIN DATA:", {
+        email: formData.email.trim(),
+        password: formData.password,
+      });
+      
+      const loginData = await login(formData.email.trim(), formData.password);
 
-      if (loginData.role === "ADMIN") {
+      console.log("Đăng nhập thành công:", loginData);
+      console.log("Token đã lưu:", localStorage.getItem("token"));
+      console.log("User đã lưu:", localStorage.getItem("user"));
+
+      const role = String(loginData.role || "")
+        .trim()
+        .toUpperCase();
+
+      if (role === "ADMIN") {
         navigate("/admin");
       } else {
         navigate("/");
@@ -49,10 +56,17 @@ export default function Login() {
     } catch (err) {
       console.error("Lỗi đăng nhập:", err);
 
-      setError(
-        err.response?.data?.message ||
-          "Email hoặc mật khẩu không đúng.",
-      );
+      if (err.message === "Network Error") {
+        setError(
+          "Không kết nối được Backend. Vui lòng kiểm tra Spring Boot đã chạy chưa.",
+        );
+      } else {
+        setError(
+          err.response?.data?.message ||
+            err.message ||
+            "Email hoặc mật khẩu không đúng.",
+        );
+      }
     } finally {
       setSubmitting(false);
     }
@@ -63,20 +77,11 @@ export default function Login() {
       <section className="auth-card">
         <h2>Đăng nhập</h2>
 
-        <p className="auth-subtitle">
-          Đăng nhập để mua sắm tại SweetShop.
-        </p>
+        <p className="auth-subtitle">Đăng nhập để mua sắm tại SweetShop.</p>
 
-        {error && (
-          <p className="form-message error-message">
-            {error}
-          </p>
-        )}
+        {error && <p className="form-message error-message">{error}</p>}
 
-        <form
-          className="auth-form"
-          onSubmit={handleSubmit}
-        >
+        <form className="auth-form" onSubmit={handleSubmit}>
           <div className="form-group">
             <label htmlFor="email">Email</label>
 
@@ -88,13 +93,12 @@ export default function Login() {
               onChange={handleChange}
               placeholder="Nhập email"
               required
+              disabled={submitting}
             />
           </div>
 
           <div className="form-group">
-            <label htmlFor="password">
-              Mật khẩu
-            </label>
+            <label htmlFor="password">Mật khẩu</label>
 
             <input
               id="password"
@@ -104,6 +108,7 @@ export default function Login() {
               onChange={handleChange}
               placeholder="Nhập mật khẩu"
               required
+              disabled={submitting}
             />
           </div>
 
@@ -112,15 +117,12 @@ export default function Login() {
             className="auth-submit-button"
             disabled={submitting}
           >
-            {submitting
-              ? "Đang đăng nhập..."
-              : "Đăng nhập"}
+            {submitting ? "Đang đăng nhập..." : "Đăng nhập"}
           </button>
         </form>
 
         <p className="auth-footer-text">
-          Chưa có tài khoản?{" "}
-          <Link to="/register">Đăng ký</Link>
+          Chưa có tài khoản? <Link to="/register">Đăng ký</Link>
         </p>
       </section>
     </main>

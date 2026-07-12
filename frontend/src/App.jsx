@@ -49,6 +49,7 @@ import AdminContacts from "./pages/admin/AdminContacts";
 // ================= TRANG 404 =================
 
 import NotFound from "./pages/NotFound";
+import Footer from "./components/Footer";
 
 export default function App() {
   return (

@@ -25,7 +25,7 @@ const categoryService = {
     return response.data;
   },
 
-  hideCategory: async (id) => {
+  deleteCategory: async (id) => {
     const response = await api.delete(`/categories/${id}`);
     return response.data;
   },

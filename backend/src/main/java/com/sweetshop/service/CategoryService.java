@@ -11,7 +11,9 @@ public class CategoryService {
 
     private final CategoryRepository categoryRepository;
 
-    public CategoryService(CategoryRepository categoryRepository) {
+    public CategoryService(
+            CategoryRepository categoryRepository) {
+
         this.categoryRepository = categoryRepository;
     }
 
@@ -23,7 +25,8 @@ public class CategoryService {
     // Lấy danh mục theo id
     public Category getCategoryById(Long id) {
         return categoryRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy danh mục có id: " + id));
+                .orElseThrow(() -> new RuntimeException(
+                        "Không tìm thấy danh mục có id: " + id));
     }
 
     // Thêm danh mục
@@ -32,7 +35,10 @@ public class CategoryService {
     }
 
     // Cập nhật danh mục
-    public Category updateCategory(Long id, Category category) {
+    public Category updateCategory(
+            Long id,
+            Category category) {
+
         Category oldCategory = getCategoryById(id);
 
         oldCategory.setName(category.getName());
@@ -45,10 +51,10 @@ public class CategoryService {
         return categoryRepository.save(oldCategory);
     }
 
-    // Xóa danh mục
+    // Xóa thật danh mục khỏi database
     public void deleteCategory(Long id) {
         Category category = getCategoryById(id);
-        category.setActive(false);
-        categoryRepository.save(category);
+
+        categoryRepository.delete(category);
     }
 }

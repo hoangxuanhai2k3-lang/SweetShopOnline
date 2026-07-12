@@ -21,11 +21,12 @@ export function CartProvider({ children }) {
   const { user, isLoggedIn } = useAuth();
 
   const [cart, setCart] = useState(emptyCart);
-  const [loadingCart, setLoadingCart] =
-    useState(false);
+  const [loadingCart, setLoadingCart] = useState(false);
 
   const loadCart = async () => {
-    if (!isLoggedIn) {
+    const token = localStorage.getItem("token");
+
+    if (!isLoggedIn || !token) {
       setCart(emptyCart);
       return;
     }
@@ -34,9 +35,13 @@ export function CartProvider({ children }) {
       setLoadingCart(true);
 
       const data = await cartService.getCart();
-      setCart(data);
+
+      console.log("LOAD CART THÀNH CÔNG:", data);
+
+      setCart(data || emptyCart);
     } catch (error) {
       console.error("Lỗi tải giỏ hàng:", error);
+
       setCart(emptyCart);
     } finally {
       setLoadingCart(false);
@@ -45,46 +50,59 @@ export function CartProvider({ children }) {
 
   useEffect(() => {
     loadCart();
-  }, [isLoggedIn, user?.userId]);
+  }, [isLoggedIn, user?.id]);
 
-  const addToCart = async (
-    productId,
-    quantity = 1,
-  ) => {
-    const data = await cartService.addItem(
+  const addToCart = async (productId, quantity = 1) => {
+    const token = localStorage.getItem("token");
+
+    console.log("CART CONTEXT ADD:", {
       productId,
       quantity,
+      hasToken: !!token,
+      isLoggedIn,
+      user,
+    });
+
+    if (!token) {
+      throw new Error("Bạn cần đăng nhập để thêm sản phẩm vào giỏ hàng.");
+    }
+
+    const data = await cartService.addItem(
+      Number(productId),
+      Number(quantity),
     );
 
-    setCart(data);
+    console.log("ADD CART THÀNH CÔNG:", data);
+
+    setCart(data || emptyCart);
+
     return data;
   };
 
-  const updateQuantity = async (
-    cartItemId,
-    quantity,
-  ) => {
+  const updateQuantity = async (cartItemId, quantity) => {
     const data = await cartService.updateItem(
       cartItemId,
-      quantity,
+      Number(quantity),
     );
 
-    setCart(data);
+    setCart(data || emptyCart);
+
     return data;
   };
 
   const removeFromCart = async (cartItemId) => {
-    const data =
-      await cartService.removeItem(cartItemId);
+    const data = await cartService.removeItem(cartItemId);
 
-    setCart(data);
+    setCart(data || emptyCart);
+
     return data;
   };
 
   const clearCart = async () => {
     const data = await cartService.clearCart();
 
-    setCart(data);
+    setCart(data || emptyCart);
+
     return data;
   };
 

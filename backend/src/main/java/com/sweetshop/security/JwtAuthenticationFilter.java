@@ -8,18 +8,20 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
+import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.Collections;
+import java.util.Locale;
 
 @Component
-public class JwtAuthenticationFilter
-                extends OncePerRequestFilter {
+public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         private final JwtService jwtService;
         private final UserRepository userRepository;
@@ -27,6 +29,8 @@ public class JwtAuthenticationFilter
         public JwtAuthenticationFilter(
                         JwtService jwtService,
                         UserRepository userRepository) {
+
+                System.out.println("===== JWT AUTHENTICATION FILTER LOADED =====");
 
                 this.jwtService = jwtService;
                 this.userRepository = userRepository;
@@ -39,25 +43,24 @@ public class JwtAuthenticationFilter
                         FilterChain filterChain)
                         throws ServletException, IOException {
 
-                String path = request.getServletPath();
+                String path = request.getRequestURI();
                 String method = request.getMethod();
 
-                /*
-                 * Các API công khai hoặc API không cần JWT
-                 * sẽ được bỏ qua để tránh lỗi 401.
-                 */
                 if (isPublicRequest(method, path)) {
                         filterChain.doFilter(request, response);
                         return;
                 }
 
-                String authorizationHeader = request.getHeader("Authorization");
+                String authorizationHeader = request.getHeader(HttpHeaders.AUTHORIZATION);
 
-                /*
-                 * Không có token thì cho request đi tiếp.
-                 * Nếu API yêu cầu đăng nhập, SecurityConfig
-                 * sẽ tự trả 401.
-                 */
+                System.out.println("===== JWT FILTER =====");
+                System.out.println("Path: " + path);
+                System.out.println("Method: " + method);
+                System.out.println(
+                                "Has Bearer: "
+                                                + (authorizationHeader != null
+                                                                && authorizationHeader.startsWith("Bearer ")));
+
                 if (authorizationHeader == null
                                 || !authorizationHeader.startsWith("Bearer ")) {
 
@@ -72,11 +75,17 @@ public class JwtAuthenticationFilter
                 try {
                         String email = jwtService.extractEmail(token);
 
+                        if (email == null || email.isBlank()) {
+                                filterChain.doFilter(request, response);
+                                return;
+                        }
+
                         User user = userRepository
                                         .findByEmail(email)
                                         .orElse(null);
 
                         if (user == null) {
+                                System.out.println("User not found from token email.");
                                 filterChain.doFilter(request, response);
                                 return;
                         }
@@ -85,39 +94,66 @@ public class JwtAuthenticationFilter
                                         token,
                                         user.getEmail());
 
-                        boolean userEnabled = Boolean.TRUE.equals(
-                                        user.getEnabled());
+                        boolean userEnabled = user.getEnabled() == null
+                                        || Boolean.TRUE.equals(user.getEnabled());
 
-                        if (tokenValid
-                                        && userEnabled
-                                        && SecurityContextHolder
-                                                        .getContext()
-                                                        .getAuthentication() == null) {
+                        String roleName = "CUSTOMER";
 
-                                String roleName = user.getRole()
-                                                .getName();
+                        if (user.getRole() != null
+                                        && user.getRole().getName() != null
+                                        && !user.getRole().getName().isBlank()) {
 
+                                roleName = user.getRole()
+                                                .getName()
+                                                .trim()
+                                                .toUpperCase(Locale.ROOT);
+                        }
+
+                        System.out.println("Email from token: " + email);
+                        System.out.println("Token valid: " + tokenValid);
+                        System.out.println("User enabled: " + userEnabled);
+                        System.out.println("Role: " + roleName);
+
+                        boolean notAuthenticated = SecurityContextHolder
+                                        .getContext()
+                                        .getAuthentication() == null;
+
+                        if (tokenValid && userEnabled && notAuthenticated) {
                                 SimpleGrantedAuthority authority = new SimpleGrantedAuthority(
                                                 "ROLE_" + roleName);
 
                                 UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
                                                 user.getEmail(),
                                                 null,
-                                                Collections.singletonList(
-                                                                authority));
+                                                Collections.singletonList(authority));
+
+                                authentication.setDetails(
+                                                new WebAuthenticationDetailsSource()
+                                                                .buildDetails(request));
 
                                 SecurityContextHolder
                                                 .getContext()
-                                                .setAuthentication(
-                                                                authentication);
+                                                .setAuthentication(authentication);
+
+                                System.out.println(
+                                                "Authentication set: "
+                                                                + authority.getAuthority());
                         }
 
                 } catch (Exception exception) {
-                        /*
-                         * Token lỗi thì không set authentication.
-                         * SecurityConfig sẽ xử lý 401 nếu API đó cần đăng nhập.
-                         */
                         SecurityContextHolder.clearContext();
+
+                        System.err.println("===== JWT ERROR =====");
+                        System.err.println("Path: " + path);
+                        System.err.println("Method: " + method);
+                        System.err.println(
+                                        "Error type: "
+                                                        + exception.getClass().getName());
+                        System.err.println(
+                                        "Error message: "
+                                                        + exception.getMessage());
+
+                        exception.printStackTrace();
                 }
 
                 filterChain.doFilter(request, response);
@@ -127,68 +163,36 @@ public class JwtAuthenticationFilter
                         String method,
                         String path) {
 
-                /*
-                 * CORS preflight.
-                 */
                 if ("OPTIONS".equalsIgnoreCase(method)) {
                         return true;
                 }
 
-                /*
-                 * Auth public.
-                 */
                 if (path.startsWith("/api/auth/")) {
                         return true;
                 }
 
-                /*
-                 * Cho xem ảnh đã upload.
-                 */
                 if (path.startsWith("/uploads/")) {
                         return true;
                 }
 
-                /*
-                 * Upload ảnh.
-                 * Tạm bỏ qua JWT để fix lỗi 401 upload ảnh.
-                 */
-                if ("POST".equalsIgnoreCase(method)
-                                && (path.equals("/api/uploads")
-                                                || path.startsWith("/api/uploads/"))) {
-
-                        return true;
-                }
-
-                /*
-                 * Xem sản phẩm public.
-                 */
                 if ("GET".equalsIgnoreCase(method)
                                 && path.startsWith("/api/products")) {
 
                         return true;
                 }
 
-                /*
-                 * Xem danh mục public.
-                 */
                 if ("GET".equalsIgnoreCase(method)
                                 && path.startsWith("/api/categories")) {
 
                         return true;
                 }
 
-                /*
-                 * Khách gửi liên hệ public.
-                 */
                 if ("POST".equalsIgnoreCase(method)
                                 && path.equals("/api/contacts")) {
 
                         return true;
                 }
 
-                /*
-                 * VNPAY callback public.
-                 */
                 if ("GET".equalsIgnoreCase(method)
                                 && (path.equals("/api/payments/vnpay/return")
                                                 || path.equals("/api/payments/vnpay/ipn"))) {

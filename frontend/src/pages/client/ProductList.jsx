@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import ProductCard from "../../components/ProductCard";
 import categoryService from "../../services/categoryService";
 import productService from "../../services/productService";
 
 export default function ProductList() {
+  const PRODUCTS_PER_PAGE = 8;
+
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
 
@@ -12,8 +14,34 @@ export default function ProductList() {
   const [selectedCategoryId, setSelectedCategoryId] =
     useState("");
 
+  const [currentPage, setCurrentPage] = useState(1);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  const sortNewestProducts = (productList) => {
+    return [...(productList || [])].sort((a, b) => {
+      const dateA = new Date(
+        a.createdAt ||
+          a.createdDate ||
+          a.created_at ||
+          0,
+      ).getTime();
+
+      const dateB = new Date(
+        b.createdAt ||
+          b.createdDate ||
+          b.created_at ||
+          0,
+      ).getTime();
+
+      if (dateA !== dateB) {
+        return dateB - dateA;
+      }
+
+      return Number(b.id) - Number(a.id);
+    });
+  };
 
   const loadActiveProducts = async () => {
     try {
@@ -23,7 +51,8 @@ export default function ProductList() {
       const data =
         await productService.getAllActiveProducts();
 
-      setProducts(data);
+      setProducts(sortNewestProducts(data));
+      setCurrentPage(1);
     } catch (err) {
       console.error("Lỗi tải sản phẩm:", err);
       setError("Không thể tải danh sách sản phẩm.");
@@ -44,10 +73,10 @@ export default function ProductList() {
             categoryService.getAllCategories(),
           ]);
 
-        setProducts(productData);
+        setProducts(sortNewestProducts(productData));
 
         setCategories(
-          categoryData.filter(
+          (categoryData || []).filter(
             (category) => category.active === true,
           ),
         );
@@ -84,7 +113,8 @@ export default function ProductList() {
           trimmedKeyword,
         );
 
-      setProducts(data);
+      setProducts(sortNewestProducts(data));
+      setCurrentPage(1);
     } catch (err) {
       console.error("Lỗi tìm kiếm:", err);
       setError("Không thể tìm kiếm sản phẩm.");
@@ -99,12 +129,13 @@ export default function ProductList() {
       setError("");
       setKeyword("");
       setSelectedCategoryId(categoryId);
+      setCurrentPage(1);
 
       if (!categoryId) {
         const data =
           await productService.getAllActiveProducts();
 
-        setProducts(data);
+        setProducts(sortNewestProducts(data));
         return;
       }
 
@@ -113,13 +144,39 @@ export default function ProductList() {
           categoryId,
         );
 
-      setProducts(data);
+      setProducts(sortNewestProducts(data));
     } catch (err) {
       console.error("Lỗi lọc danh mục:", err);
       setError("Không thể lọc sản phẩm.");
     } finally {
       setLoading(false);
     }
+  };
+
+  const totalPages = Math.ceil(
+    products.length / PRODUCTS_PER_PAGE,
+  );
+
+  const paginatedProducts = useMemo(() => {
+    const startIndex =
+      (currentPage - 1) * PRODUCTS_PER_PAGE;
+
+    const endIndex = startIndex + PRODUCTS_PER_PAGE;
+
+    return products.slice(startIndex, endIndex);
+  }, [products, currentPage]);
+
+  const handlePageChange = (page) => {
+    if (page < 1 || page > totalPages) {
+      return;
+    }
+
+    setCurrentPage(page);
+
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
+    });
   };
 
   return (
@@ -211,14 +268,62 @@ export default function ProductList() {
       {!loading &&
         !error &&
         products.length > 0 && (
-          <div className="grid">
-            {products.map((product) => (
-              <ProductCard
-                key={product.id}
-                product={product}
-              />
-            ))}
-          </div>
+          <>
+            <div className="grid">
+              {paginatedProducts.map((product) => (
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                />
+              ))}
+            </div>
+
+            {totalPages > 1 && (
+              <div className="product-pagination">
+                <button
+                  type="button"
+                  className="pagination-button"
+                  disabled={currentPage === 1}
+                  onClick={() =>
+                    handlePageChange(currentPage - 1)
+                  }
+                >
+                  ‹ Trước
+                </button>
+
+                {Array.from(
+                  { length: totalPages },
+                  (_, index) => index + 1,
+                ).map((page) => (
+                  <button
+                    key={page}
+                    type="button"
+                    className={
+                      currentPage === page
+                        ? "pagination-button active"
+                        : "pagination-button"
+                    }
+                    onClick={() =>
+                      handlePageChange(page)
+                    }
+                  >
+                    {page}
+                  </button>
+                ))}
+
+                <button
+                  type="button"
+                  className="pagination-button"
+                  disabled={currentPage === totalPages}
+                  onClick={() =>
+                    handlePageChange(currentPage + 1)
+                  }
+                >
+                  Sau ›
+                </button>
+              </div>
+            )}
+          </>
         )}
     </main>
   );

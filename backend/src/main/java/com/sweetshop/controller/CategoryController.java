@@ -47,8 +47,12 @@ public class CategoryController {
 
     // Xóa danh mục
     @DeleteMapping("/{id}")
-    public ResponseEntity<String> delete(@PathVariable Long id) {
+    public ResponseEntity<?> deleteCategory(@PathVariable Long id) {
         categoryService.deleteCategory(id);
-        return ResponseEntity.ok("Ẩn danh mục thành công");
+
+        return ResponseEntity.ok(
+                java.util.Map.of(
+                        "message",
+                        "Xóa danh mục thành công"));
     }
 }

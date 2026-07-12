@@ -23,8 +23,7 @@ export default function CategoryManagement() {
       setLoading(true);
       setError("");
 
-      const data =
-        await categoryService.getAllCategories();
+      const data = await categoryService.getAllCategories();
 
       setCategories(data);
     } catch (err) {
@@ -68,16 +67,11 @@ export default function CategoryManagement() {
       };
 
       if (editingId) {
-        await categoryService.updateCategory(
-          editingId,
-          categoryData,
-        );
+        await categoryService.updateCategory(editingId, categoryData);
 
         setMessage("Cập nhật danh mục thành công.");
       } else {
-        await categoryService.createCategory(
-          categoryData,
-        );
+        await categoryService.createCategory(categoryData);
 
         setMessage("Thêm danh mục thành công.");
       }
@@ -114,9 +108,9 @@ export default function CategoryManagement() {
     });
   };
 
-  const handleHide = async (category) => {
+  const handleDelete = async (category) => {
     const confirmed = window.confirm(
-      `Bạn có chắc muốn ẩn danh mục "${category.name}" không?`,
+      `Bạn có chắc muốn xóa danh mục "${category.name}" không? Hành động này không thể hoàn tác.`,
     );
 
     if (!confirmed) {
@@ -127,9 +121,9 @@ export default function CategoryManagement() {
       setMessage("");
       setError("");
 
-      await categoryService.hideCategory(category.id);
+      await categoryService.deleteCategory(category.id);
 
-      setMessage(`Đã ẩn danh mục "${category.name}".`);
+      setMessage(`Đã xóa danh mục "${category.name}".`);
 
       if (editingId === category.id) {
         resetForm();
@@ -137,8 +131,12 @@ export default function CategoryManagement() {
 
       await loadCategories();
     } catch (err) {
-      console.error("Lỗi ẩn danh mục:", err);
-      setError("Không thể ẩn danh mục.");
+      console.error("Lỗi xóa danh mục:", err);
+
+      setError(
+        err.response?.data?.message ||
+          "Không thể xóa danh mục. Có thể danh mục này đang có sản phẩm.",
+      );
     }
   };
 
@@ -147,40 +145,21 @@ export default function CategoryManagement() {
       <div className="category-page-header">
         <div>
           <h2>Quản lý danh mục</h2>
-          <p>
-            Quản lý các nhóm sản phẩm của SweetShop.
-          </p>
+          <p>Quản lý các nhóm sản phẩm của SweetShop.</p>
         </div>
       </div>
 
-      {message && (
-        <p className="form-message success-message">
-          {message}
-        </p>
-      )}
+      {message && <p className="form-message success-message">{message}</p>}
 
-      {error && (
-        <p className="form-message error-message">
-          {error}
-        </p>
-      )}
+      {error && <p className="form-message error-message">{error}</p>}
 
       <div className="category-management-layout">
         <section className="category-form-section">
-          <h3>
-            {editingId
-              ? "Sửa danh mục"
-              : "Thêm danh mục"}
-          </h3>
+          <h3>{editingId ? "Sửa danh mục" : "Thêm danh mục"}</h3>
 
-          <form
-            className="category-form"
-            onSubmit={handleSubmit}
-          >
+          <form className="category-form" onSubmit={handleSubmit}>
             <div className="form-group">
-              <label htmlFor="category-name">
-                Tên danh mục
-              </label>
+              <label htmlFor="category-name">Tên danh mục</label>
 
               <input
                 id="category-name"
@@ -193,9 +172,7 @@ export default function CategoryManagement() {
             </div>
 
             <div className="form-group">
-              <label htmlFor="category-description">
-                Mô tả
-              </label>
+              <label htmlFor="category-description">Mô tả</label>
 
               <textarea
                 id="category-description"
@@ -217,11 +194,7 @@ export default function CategoryManagement() {
             </label>
 
             <div className="category-form-actions">
-              <button
-                type="submit"
-                className="btn"
-                disabled={submitting}
-              >
+              <button type="submit" className="btn" disabled={submitting}>
                 {submitting
                   ? "Đang lưu..."
                   : editingId
@@ -246,13 +219,9 @@ export default function CategoryManagement() {
           <h3>Danh sách danh mục</h3>
 
           {loading ? (
-            <p className="message">
-              Đang tải danh mục...
-            </p>
+            <p className="message">Đang tải danh mục...</p>
           ) : categories.length === 0 ? (
-            <p className="message">
-              Chưa có danh mục nào.
-            </p>
+            <p className="message">Chưa có danh mục nào.</p>
           ) : (
             <div className="admin-table-wrapper">
               <table className="admin-table category-table">
@@ -275,10 +244,7 @@ export default function CategoryManagement() {
                         <strong>{category.name}</strong>
                       </td>
 
-                      <td>
-                        {category.description ||
-                          "Chưa có mô tả"}
-                      </td>
+                      <td>{category.description || "Chưa có mô tả"}</td>
 
                       <td>
                         <span
@@ -288,9 +254,7 @@ export default function CategoryManagement() {
                               : "status-badge status-hidden"
                           }
                         >
-                          {category.active
-                            ? "Đang hoạt động"
-                            : "Đã ẩn"}
+                          {category.active ? "Đang hoạt động" : "Đã ẩn"}
                         </span>
                       </td>
 
@@ -299,24 +263,18 @@ export default function CategoryManagement() {
                           <button
                             type="button"
                             className="action-button edit-button"
-                            onClick={() =>
-                              handleEdit(category)
-                            }
+                            onClick={() => handleEdit(category)}
                           >
                             Sửa
                           </button>
 
-                          {category.active && (
-                            <button
-                              type="button"
-                              className="action-button hide-button"
-                              onClick={() =>
-                                handleHide(category)
-                              }
-                            >
-                              Ẩn
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            className="action-button delete-button"
+                            onClick={() => handleDelete(category)}
+                          >
+                            Xóa
+                          </button>
                         </div>
                       </td>
                     </tr>

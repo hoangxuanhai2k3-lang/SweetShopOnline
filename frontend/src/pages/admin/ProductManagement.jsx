@@ -1,9 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import productService from "../../services/productService";
 
 export default function ProductManagement() {
+  const PRODUCTS_PER_PAGE = 8;
+
   const [products, setProducts] = useState([]);
+  const [currentPage, setCurrentPage] = useState(1);
+
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -13,14 +17,44 @@ export default function ProductManagement() {
       return "";
     }
 
+    const value = String(imageUrl).trim();
+
     if (
-      imageUrl.startsWith("http://") ||
-      imageUrl.startsWith("https://")
+      value.startsWith("http://") ||
+      value.startsWith("https://") ||
+      value.startsWith("data:")
     ) {
-      return imageUrl;
+      return value;
     }
 
-    return `http://localhost:8080/uploads/${imageUrl}`;
+    const cleanImageUrl = value
+      .replace("http://localhost:8080/uploads/", "")
+      .replace("https://localhost:8080/uploads/", "")
+      .replace("/uploads/", "")
+      .split("/")
+      .pop()
+      .split("\\")
+      .pop();
+
+    return `http://localhost:8080/uploads/${cleanImageUrl}`;
+  };
+
+  const sortNewestProducts = (productList) => {
+    return [...(productList || [])].sort((a, b) => {
+      const dateA = new Date(
+        a.createdAt || a.createdDate || a.created_at || 0,
+      ).getTime();
+
+      const dateB = new Date(
+        b.createdAt || b.createdDate || b.created_at || 0,
+      ).getTime();
+
+      if (dateA !== dateB) {
+        return dateB - dateA;
+      }
+
+      return Number(b.id) - Number(a.id);
+    });
   };
 
   const formatPrice = (price) => {
@@ -33,7 +67,9 @@ export default function ProductManagement() {
       setError("");
 
       const data = await productService.getAllProducts();
-      setProducts(data);
+
+      setProducts(sortNewestProducts(data));
+      setCurrentPage(1);
     } catch (err) {
       console.error("Lỗi tải sản phẩm:", err);
       setError("Không thể tải danh sách sản phẩm.");
@@ -46,9 +82,32 @@ export default function ProductManagement() {
     loadProducts();
   }, []);
 
-  const handleHideProduct = async (product) => {
+  const totalPages = Math.ceil(products.length / PRODUCTS_PER_PAGE);
+
+  const currentProducts = useMemo(() => {
+    const startIndex = (currentPage - 1) * PRODUCTS_PER_PAGE;
+
+    const endIndex = startIndex + PRODUCTS_PER_PAGE;
+
+    return products.slice(startIndex, endIndex);
+  }, [products, currentPage]);
+
+  const handlePageChange = (page) => {
+    if (page < 1 || page > totalPages) {
+      return;
+    }
+
+    setCurrentPage(page);
+
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
+    });
+  };
+
+  const handleDeleteProduct = async (product) => {
     const confirmed = window.confirm(
-      `Bạn có chắc muốn ẩn sản phẩm "${product.name}" không?`,
+      `Bạn có chắc muốn xóa sản phẩm "${product.name}" không? Hành động này không thể hoàn tác.`,
     );
 
     if (!confirmed) {
@@ -59,14 +118,18 @@ export default function ProductManagement() {
       setMessage("");
       setError("");
 
-      await productService.hideProduct(product.id);
+      await productService.deleteProduct(product.id);
 
-      setMessage(`Đã ẩn sản phẩm "${product.name}".`);
+      setMessage(`Đã xóa sản phẩm "${product.name}".`);
 
       await loadProducts();
     } catch (err) {
-      console.error("Lỗi ẩn sản phẩm:", err);
-      setError("Không thể ẩn sản phẩm.");
+      console.error("Lỗi xóa sản phẩm:", err);
+
+      setError(
+        err.response?.data?.message ||
+          "Không thể xóa sản phẩm. Có thể sản phẩm đã phát sinh đơn hàng.",
+      );
     }
   };
 
@@ -78,123 +141,165 @@ export default function ProductManagement() {
           <p>Quản lý danh sách sản phẩm của SweetShop.</p>
         </div>
 
-        <Link
-          to="/admin/products/create"
-          className="btn admin-add-button"
-        >
+        <Link to="/admin/products/create" className="btn admin-add-button">
           + Thêm sản phẩm
         </Link>
       </div>
 
-      {message && (
-        <p className="form-message success-message">
-          {message}
-        </p>
-      )}
+      {message && <p className="form-message success-message">{message}</p>}
 
-      {error && (
-        <p className="form-message error-message">{error}</p>
-      )}
+      {error && <p className="form-message error-message">{error}</p>}
 
       {loading ? (
         <p className="message">Đang tải sản phẩm...</p>
       ) : products.length === 0 ? (
         <p className="message">Chưa có sản phẩm nào.</p>
       ) : (
-        <div className="admin-table-wrapper">
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>Ảnh</th>
-                <th>Tên sản phẩm</th>
-                <th>Danh mục</th>
-                <th>Giá</th>
-                <th>Số lượng</th>
-                <th>Trạng thái</th>
-                <th>Thao tác</th>
-              </tr>
-            </thead>
+        <>
+          <div className="admin-table-wrapper">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Ảnh</th>
+                  <th>Tên sản phẩm</th>
+                  <th>Danh mục</th>
+                  <th>Giá</th>
+                  <th>Số lượng</th>
+                  <th>Trạng thái</th>
+                  <th>Thao tác</th>
+                </tr>
+              </thead>
 
-            <tbody>
-              {products.map((product) => (
-                <tr key={product.id}>
-                  <td>
-                    <div className="admin-product-image">
-                      {product.imageUrl ? (
-                        <img
-                          src={getImageUrl(product.imageUrl)}
-                          alt={product.name}
-                          onError={(event) => {
-                            event.currentTarget.style.display =
-                              "none";
-                          }}
-                        />
-                      ) : (
-                        <span>🍰</span>
+              <tbody>
+                {currentProducts.map((product) => (
+                  <tr key={product.id}>
+                    <td>
+                      <div className="admin-product-image">
+                        {product.imageUrl ? (
+                          <>
+                            <img
+                              src={getImageUrl(product.imageUrl)}
+                              alt={product.name}
+                              onError={(event) => {
+                                event.currentTarget.style.display = "none";
+
+                                const fallback =
+                                  event.currentTarget.nextElementSibling;
+
+                                if (fallback) {
+                                  fallback.style.display = "inline-flex";
+                                }
+                              }}
+                            />
+
+                            <span
+                              className="image-fallback-icon"
+                              style={{ display: "none" }}
+                            >
+                              🍰
+                            </span>
+                          </>
+                        ) : (
+                          <span className="image-fallback-icon">🍰</span>
+                        )}
+                      </div>
+                    </td>
+
+                    <td>
+                      <strong>{product.name}</strong>
+
+                      {product.featured && (
+                        <span className="featured-label">Nổi bật</span>
                       )}
-                    </div>
-                  </td>
+                    </td>
 
-                  <td>
-                    <strong>{product.name}</strong>
+                    <td>
+                      {product.category?.name ||
+                        product.categoryName ||
+                        "Chưa có danh mục"}
+                    </td>
 
-                    {product.featured && (
-                      <span className="featured-label">
-                        Nổi bật
-                      </span>
-                    )}
-                  </td>
+                    <td>{formatPrice(product.price)} đ</td>
 
-                  <td>
-                    {product.category?.name ||
-                      "Chưa có danh mục"}
-                  </td>
+                    <td>{product.stockQuantity ?? product.quantity ?? 0}</td>
 
-                  <td>{formatPrice(product.price)} đ</td>
-
-                  <td>{product.stockQuantity ?? 0}</td>
-
-                  <td>
-                    <span
-                      className={
-                        product.status
-                          ? "status-badge status-active"
-                          : "status-badge status-hidden"
-                      }
-                    >
-                      {product.status
-                        ? "Đang hoạt động"
-                        : "Đã ẩn"}
-                    </span>
-                  </td>
-
-                  <td>
-                    <div className="admin-actions">
-                      <Link
-                        to={`/admin/products/edit/${product.id}`}
-                        className="action-button edit-button"
+                    <td>
+                      <span
+                        className={
+                          product.status || product.active
+                            ? "status-badge status-active"
+                            : "status-badge status-hidden"
+                        }
                       >
-                        Sửa
-                      </Link>
+                        {product.status || product.active
+                          ? "Đang hoạt động"
+                          : "Đã ẩn"}
+                      </span>
+                    </td>
 
-                      {product.status && (
+                    <td>
+                      <div className="admin-actions">
+                        <Link
+                          to={`/admin/products/edit/${product.id}`}
+                          className="action-button edit-button"
+                        >
+                          Sửa
+                        </Link>
+
                         <button
                           type="button"
-                          className="action-button hide-button"
-                          onClick={() =>
-                            handleHideProduct(product)
-                          }
+                          className="action-button delete-button"
+                          onClick={() => handleDeleteProduct(product)}
                         >
-                          Ẩn
+                          Xóa
                         </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {totalPages > 1 && (
+            <div className="admin-pagination">
+              <button
+                type="button"
+                className="pagination-button"
+                disabled={currentPage === 1}
+                onClick={() => handlePageChange(currentPage - 1)}
+              >
+                ‹ Trước
+              </button>
+
+              {Array.from({ length: totalPages }, (_, index) => index + 1).map(
+                (page) => (
+                  <button
+                    key={page}
+                    type="button"
+                    className={
+                      currentPage === page
+                        ? "pagination-button active"
+                        : "pagination-button"
+                    }
+                    onClick={() => handlePageChange(page)}
+                  >
+                    {page}
+                  </button>
+                ),
+              )}
+
+              <button
+                type="button"
+                className="pagination-button"
+                disabled={currentPage === totalPages}
+                onClick={() => handlePageChange(currentPage + 1)}
+              >
+                Sau ›
+              </button>
+            </div>
+          )}
+        </>
       )}
     </main>
   );

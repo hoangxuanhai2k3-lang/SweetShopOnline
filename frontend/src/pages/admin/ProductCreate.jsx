@@ -1,9 +1,13 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+
 import categoryService from "../../services/categoryService";
 import productService from "../../services/productService";
 import uploadService from "../../services/uploadService";
 
 export default function ProductCreate() {
+  const navigate = useNavigate();
+
   const [categories, setCategories] = useState([]);
   const [selectedImage, setSelectedImage] = useState(null);
   const [previewImage, setPreviewImage] = useState("");
@@ -19,8 +23,52 @@ export default function ProductCreate() {
   });
 
   const [submitting, setSubmitting] = useState(false);
-  const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+
+  const normalizeImageName = (value) => {
+    if (!value) {
+      return "";
+    }
+
+    let imageUrl = String(value).trim();
+
+    imageUrl = imageUrl.replace(
+      "http://localhost:8080/uploads/",
+      "",
+    );
+
+    imageUrl = imageUrl.replace(
+      "https://localhost:8080/uploads/",
+      "",
+    );
+
+    imageUrl = imageUrl.replace("/uploads/", "");
+
+    imageUrl = imageUrl.split("/").pop();
+    imageUrl = imageUrl.split("\\").pop();
+
+    return imageUrl.trim();
+  };
+
+  const getFileNameFromUploadResult = (uploadResult) => {
+    if (!uploadResult) {
+      return "";
+    }
+
+    if (typeof uploadResult === "string") {
+      return normalizeImageName(uploadResult);
+    }
+
+    const imageUrl =
+      uploadResult.fileName ||
+      uploadResult.filename ||
+      uploadResult.imageUrl ||
+      uploadResult.url ||
+      uploadResult.path ||
+      "";
+
+    return normalizeImageName(imageUrl);
+  };
 
   useEffect(() => {
     const loadCategories = async () => {
@@ -28,7 +76,9 @@ export default function ProductCreate() {
         const data = await categoryService.getAllCategories();
 
         setCategories(
-          data.filter((category) => category.active === true),
+          (data || []).filter(
+            (category) => category.active === true,
+          ),
         );
       } catch (err) {
         console.error("Lỗi tải danh mục:", err);
@@ -46,78 +96,140 @@ export default function ProductCreate() {
       ...current,
       [name]: type === "checkbox" ? checked : value,
     }));
+
+    setError("");
   };
 
   const handleImageChange = (event) => {
     const file = event.target.files?.[0];
 
     if (!file) {
+      setSelectedImage(null);
+      setPreviewImage("");
+      return;
+    }
+
+    const allowedTypes = [
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+    ];
+
+    if (!allowedTypes.includes(file.type)) {
+      setSelectedImage(null);
+      setPreviewImage("");
+      setError("Chỉ được chọn ảnh JPG, PNG hoặc WEBP.");
+      event.target.value = "";
+      return;
+    }
+
+    const maxSize = 10 * 1024 * 1024;
+
+    if (file.size > maxSize) {
+      setSelectedImage(null);
+      setPreviewImage("");
+      setError("Kích thước ảnh không được vượt quá 10MB.");
+      event.target.value = "";
       return;
     }
 
     setSelectedImage(file);
     setPreviewImage(URL.createObjectURL(file));
+    setError("");
+  };
+
+  const validateForm = () => {
+    if (!formData.name.trim()) {
+      return "Vui lòng nhập tên sản phẩm.";
+    }
+
+    if (!formData.price && formData.price !== 0) {
+      return "Vui lòng nhập giá bán.";
+    }
+
+    if (Number(formData.price) < 0) {
+      return "Giá bán không được nhỏ hơn 0.";
+    }
+
+    if (
+      formData.stockQuantity === "" ||
+      formData.stockQuantity === null
+    ) {
+      return "Vui lòng nhập số lượng.";
+    }
+
+    if (Number(formData.stockQuantity) < 0) {
+      return "Số lượng không được nhỏ hơn 0.";
+    }
+
+    if (!formData.categoryId) {
+      return "Vui lòng chọn danh mục.";
+    }
+
+    return "";
   };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
 
-    setSubmitting(true);
-    setMessage("");
-    setError("");
+    const validationMessage = validateForm();
+
+    if (validationMessage) {
+      setError(validationMessage);
+      return;
+    }
 
     try {
+      setSubmitting(true);
+      setError("");
+
       let imageFileName = "";
 
       if (selectedImage) {
         const uploadResult =
           await uploadService.uploadImage(selectedImage);
 
-        imageFileName = uploadResult.fileName;
+        imageFileName =
+          getFileNameFromUploadResult(uploadResult);
+
+        if (!imageFileName) {
+          throw new Error(
+            "Upload ảnh thành công nhưng backend không trả về tên ảnh.",
+          );
+        }
       }
 
       const productData = {
         name: formData.name.trim(),
         description: formData.description.trim(),
         price: Number(formData.price),
+
         stockQuantity: Number(formData.stockQuantity),
+        quantity: Number(formData.stockQuantity),
+
         imageUrl: imageFileName,
-        featured: formData.featured,
-        status: formData.status,
+
+        featured: Boolean(formData.featured),
+        status: Boolean(formData.status),
+        active: Boolean(formData.status),
+
+        categoryId: Number(formData.categoryId),
         category: {
           id: Number(formData.categoryId),
         },
       };
 
-      const createdProduct =
-        await productService.createProduct(productData);
+      console.log("Dữ liệu thêm sản phẩm:", productData);
 
-      setMessage(
-        `Thêm sản phẩm "${createdProduct.name}" thành công.`,
-      );
+      await productService.createProduct(productData);
 
-      setFormData({
-        name: "",
-        description: "",
-        price: "",
-        stockQuantity: "",
-        categoryId: "",
-        featured: false,
-        status: true,
-      });
-
-      setSelectedImage(null);
-      setPreviewImage("");
-
-      const fileInput = document.getElementById("product-image");
-
-      if (fileInput) {
-        fileInput.value = "";
-      }
+      navigate("/admin/products");
     } catch (err) {
       console.error("Lỗi thêm sản phẩm:", err);
+
       setError(
         err.response?.data?.message ||
+          err.message ||
           "Không thể thêm sản phẩm.",
       );
     } finally {
@@ -127,13 +239,21 @@ export default function ProductCreate() {
 
   return (
     <main className="container admin-product-page">
-      <h2>Thêm sản phẩm mới</h2>
+      <div className="edit-page-header">
+        <div>
+          <h2>Thêm sản phẩm mới</h2>
+          <p>Quản lý hoạt động của SweetShop</p>
+        </div>
 
-      {message && (
-        <p className="form-message success-message">
-          {message}
-        </p>
-      )}
+        <button
+          type="button"
+          className="back-button"
+          onClick={() => navigate("/admin/products")}
+          disabled={submitting}
+        >
+          Quay lại
+        </button>
+      </div>
 
       {error && (
         <p className="form-message error-message">
@@ -147,6 +267,7 @@ export default function ProductCreate() {
       >
         <div className="form-group">
           <label htmlFor="name">Tên sản phẩm</label>
+
           <input
             id="name"
             name="name"
@@ -154,23 +275,27 @@ export default function ProductCreate() {
             value={formData.name}
             onChange={handleChange}
             required
+            disabled={submitting}
           />
         </div>
 
         <div className="form-group">
           <label htmlFor="description">Mô tả</label>
+
           <textarea
             id="description"
             name="description"
             rows="4"
             value={formData.description}
             onChange={handleChange}
+            disabled={submitting}
           />
         </div>
 
         <div className="form-row">
           <div className="form-group">
             <label htmlFor="price">Giá bán</label>
+
             <input
               id="price"
               name="price"
@@ -179,6 +304,7 @@ export default function ProductCreate() {
               value={formData.price}
               onChange={handleChange}
               required
+              disabled={submitting}
             />
           </div>
 
@@ -186,6 +312,7 @@ export default function ProductCreate() {
             <label htmlFor="stockQuantity">
               Số lượng
             </label>
+
             <input
               id="stockQuantity"
               name="stockQuantity"
@@ -194,18 +321,21 @@ export default function ProductCreate() {
               value={formData.stockQuantity}
               onChange={handleChange}
               required
+              disabled={submitting}
             />
           </div>
         </div>
 
         <div className="form-group">
           <label htmlFor="categoryId">Danh mục</label>
+
           <select
             id="categoryId"
             name="categoryId"
             value={formData.categoryId}
             onChange={handleChange}
             required
+            disabled={submitting}
           >
             <option value="">-- Chọn danh mục --</option>
 
@@ -230,6 +360,7 @@ export default function ProductCreate() {
             type="file"
             accept="image/jpeg,image/png,image/webp"
             onChange={handleImageChange}
+            disabled={submitting}
           />
         </div>
 
@@ -249,6 +380,7 @@ export default function ProductCreate() {
               type="checkbox"
               checked={formData.featured}
               onChange={handleChange}
+              disabled={submitting}
             />
             Sản phẩm nổi bật
           </label>
@@ -259,20 +391,32 @@ export default function ProductCreate() {
               type="checkbox"
               checked={formData.status}
               onChange={handleChange}
+              disabled={submitting}
             />
             Đang hoạt động
           </label>
         </div>
 
-        <button
-          type="submit"
-          className="btn"
-          disabled={submitting}
-        >
-          {submitting
-            ? "Đang thêm..."
-            : "Thêm sản phẩm"}
-        </button>
+        <div className="form-submit-actions">
+          <button
+            type="submit"
+            className="btn"
+            disabled={submitting}
+          >
+            {submitting
+              ? "Đang thêm..."
+              : "Thêm sản phẩm"}
+          </button>
+
+          <button
+            type="button"
+            className="cancel-button"
+            onClick={() => navigate("/admin/products")}
+            disabled={submitting}
+          >
+            Hủy
+          </button>
+        </div>
       </form>
     </main>
   );

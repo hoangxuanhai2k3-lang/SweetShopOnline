@@ -1,32 +1,19 @@
 import { useState } from "react";
-import {
-  Link,
-  useNavigate,
-} from "react-router-dom";
-
-import { useAuth } from "../context/AuthContext";
-import { useCart } from "../context/CartContext";
+import { Link, useNavigate } from "react-router-dom";
 
 export default function ProductCard({ product }) {
   const navigate = useNavigate();
 
-  const { isLoggedIn } = useAuth();
-  const { addToCart } = useCart();
-
-  const [adding, setAdding] = useState(false);
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
+  const [imageError, setImageError] = useState(false);
 
   const stockQuantity = Number(
-    product.stockQuantity || 0,
+    product.stockQuantity ?? product.quantity ?? 0,
   );
 
   const outOfStock = stockQuantity <= 0;
 
   const formatPrice = (price) => {
-    return Number(price || 0).toLocaleString(
-      "vi-VN",
-    );
+    return Number(price || 0).toLocaleString("vi-VN");
   };
 
   const getImageUrl = (imageUrl) => {
@@ -34,66 +21,44 @@ export default function ProductCard({ product }) {
       return "";
     }
 
+    const value = String(imageUrl).trim();
+
     if (
-      imageUrl.startsWith("http://") ||
-      imageUrl.startsWith("https://")
+      value.startsWith("http://") ||
+      value.startsWith("https://") ||
+      value.startsWith("data:")
     ) {
-      return imageUrl;
+      return value;
     }
 
-    return `http://localhost:8080/uploads/${imageUrl}`;
-  };
+    const cleanImageUrl = value
+      .replace("http://localhost:8080/uploads/", "")
+      .replace("https://localhost:8080/uploads/", "")
+      .replace("/uploads/", "")
+      .split("/")
+      .pop()
+      .split("\\")
+      .pop();
 
-  const handleAddToCart = async () => {
-    if (!isLoggedIn) {
-      navigate("/login");
-      return;
-    }
-
-    if (outOfStock) {
-      setMessage("");
-      setError("Sản phẩm hiện đã hết hàng.");
-      return;
-    }
-
-    try {
-      setAdding(true);
-      setMessage("");
-      setError("");
-
-      await addToCart(product.id, 1);
-
-      setMessage("Đã thêm vào giỏ hàng.");
-    } catch (err) {
-      console.error(
-        "Lỗi thêm giỏ hàng:",
-        err,
-      );
-
-      setError(
-        err.response?.data?.message ||
-          "Không thể thêm sản phẩm vào giỏ.",
-      );
-    } finally {
-      setAdding(false);
-    }
+    return `http://localhost:8080/uploads/${cleanImageUrl}`;
   };
 
   const handleBuyNow = () => {
-    navigate(`/products/${product.id}`);
+    if (outOfStock) {
+      return;
+    }
+
+    navigate("/cart");
   };
 
   return (
     <article className="card product-card">
       <div className="card-img">
-        {product.imageUrl ? (
+        {product.imageUrl && !imageError ? (
           <img
             src={getImageUrl(product.imageUrl)}
             alt={product.name}
-            onError={(event) => {
-              event.currentTarget.style.display =
-                "none";
-            }}
+            onError={() => setImageError(true)}
           />
         ) : (
           <span className="product-placeholder">
@@ -122,35 +87,10 @@ export default function ProductCard({ product }) {
             : `Còn lại: ${stockQuantity} sản phẩm`}
         </p>
 
-        {message && (
-          <p className="product-cart-message success">
-            {message}
-          </p>
-        )}
-
-        {error && (
-          <p className="product-cart-message error">
-            {error}
-          </p>
-        )}
-
         <div className="product-card-footer">
           <p className="price">
             {formatPrice(product.price)} đ
           </p>
-
-          <button
-            type="button"
-            className="btn"
-            onClick={handleAddToCart}
-            disabled={adding || outOfStock}
-          >
-            {adding
-              ? "Đang thêm..."
-              : outOfStock
-                ? "Hết hàng"
-                : "Thêm vào giỏ"}
-          </button>
         </div>
 
         <div className="product-card-actions">
@@ -167,13 +107,10 @@ export default function ProductCard({ product }) {
             disabled={outOfStock}
             onClick={handleBuyNow}
           >
-            {outOfStock
-              ? "Hết hàng"
-              : "Mua ngay"}
+            {outOfStock ? "Hết hàng" : "Mua ngay"}
           </button>
         </div>
       </div>
     </article>
   );
 }
-

@@ -10,17 +10,34 @@ const normalizeText = (value) => {
 
 const normalizeUploadResponse = (data) => {
   if (typeof data === "string") {
-    return data;
+    if (data.startsWith("/uploads/")) {
+      return data;
+    }
+
+    return `/uploads/${data}`;
   }
 
-  return (
-    data?.fileName ||
-    data?.filename ||
+  const value =
     data?.imageUrl ||
     data?.url ||
     data?.path ||
-    ""
-  );
+    data?.fileName ||
+    data?.filename ||
+    "";
+
+  if (!value) {
+    return "";
+  }
+
+  if (value.startsWith("/uploads/")) {
+    return value;
+  }
+
+  if (value.startsWith("http")) {
+    return value;
+  }
+
+  return `/uploads/${value}`;
 };
 
 const productService = {
@@ -45,24 +62,19 @@ const productService = {
   },
 
   getProductById: async (productId) => {
-    const response = await api.get(
-      `/products/${productId}`,
-    );
+    const response = await api.get(`/products/${productId}`);
 
     return response.data;
   },
 
   getProductDetail: async (productId) => {
-    const response = await api.get(
-      `/products/${productId}`,
-    );
+    const response = await api.get(`/products/${productId}`);
 
     return response.data;
   },
 
   searchProducts: async (keyword) => {
-    const products =
-      await productService.getActiveProducts();
+    const products = await productService.getActiveProducts();
 
     const searchValue = normalizeText(keyword);
 
@@ -72,12 +84,9 @@ const productService = {
 
     return products.filter((product) => {
       const productName = normalizeText(product.name);
-      const productDescription = normalizeText(
-        product.description,
-      );
+      const productDescription = normalizeText(product.description);
       const categoryName = normalizeText(
-        product.category?.name ||
-          product.categoryName,
+        product.category?.name || product.categoryName,
       );
 
       return (
@@ -89,8 +98,7 @@ const productService = {
   },
 
   getProductsByCategory: async (categoryValue) => {
-    const products =
-      await productService.getActiveProducts();
+    const products = await productService.getActiveProducts();
 
     if (
       !categoryValue ||
@@ -101,20 +109,16 @@ const productService = {
     }
 
     const selectedId = Number(categoryValue);
-    const selectedName =
-      normalizeText(categoryValue);
+    const selectedName = normalizeText(categoryValue);
 
     return products.filter((product) => {
       const productCategoryId = Number(
-        product.category?.id ||
-          product.categoryId,
+        product.category?.id || product.categoryId,
       );
 
-      const productCategoryName =
-        normalizeText(
-          product.category?.name ||
-            product.categoryName,
-        );
+      const productCategoryName = normalizeText(
+        product.category?.name || product.categoryName,
+      );
 
       if (!Number.isNaN(selectedId)) {
         return productCategoryId === selectedId;
@@ -125,40 +129,28 @@ const productService = {
   },
 
   createProduct: async (productData) => {
-    const response = await api.post(
-      "/products",
-      productData,
-    );
+    const response = await api.post("/products", productData);
 
     return response.data;
   },
 
   updateProduct: async (productId, productData) => {
-    const response = await api.put(
-      `/products/${productId}`,
-      productData,
-    );
+    const response = await api.put(`/products/${productId}`, productData);
 
     return response.data;
   },
 
   deleteProduct: async (productId) => {
-    const response = await api.delete(
-      `/products/${productId}`,
-    );
+    const response = await api.delete(`/products/${productId}`);
 
     return response.data;
   },
 
   uploadProductImage: async (file) => {
     const formData = new FormData();
-
     formData.append("file", file);
 
-    const response = await api.post(
-      "/uploads",
-      formData,
-    );
+    const response = await api.post("/uploads", formData);
 
     return normalizeUploadResponse(response.data);
   },

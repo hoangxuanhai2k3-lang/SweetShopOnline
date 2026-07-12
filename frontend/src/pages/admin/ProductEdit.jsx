@@ -54,15 +54,9 @@ export default function ProductEdit() {
 
     let imageUrl = String(value).trim();
 
-    imageUrl = imageUrl.replace(
-      "http://localhost:8080/uploads/",
-      "",
-    );
+    imageUrl = imageUrl.replace("http://localhost:8080/uploads/", "");
 
-    imageUrl = imageUrl.replace(
-      "https://localhost:8080/uploads/",
-      "",
-    );
+    imageUrl = imageUrl.replace("https://localhost:8080/uploads/", "");
 
     imageUrl = imageUrl.replace("/uploads/", "");
 
@@ -98,18 +92,15 @@ export default function ProductEdit() {
         setLoading(true);
         setError("");
 
-        const [product, categoryList] =
-          await Promise.all([
-            productService.getProductById(id),
-            categoryService.getAllCategories(),
-          ]);
+        const [product, categoryList] = await Promise.all([
+          productService.getProductById(id),
+          categoryService.getAllCategories(),
+        ]);
 
         setCategories(categoryList || []);
 
         const productCategoryId =
-          product.category?.id ||
-          product.categoryId ||
-          "";
+          product.category?.id || product.categoryId || "";
 
         setFormData({
           name: product.name || "",
@@ -121,9 +112,7 @@ export default function ProductEdit() {
           status: product.status === true,
         });
 
-        const currentImageUrl = normalizeImageName(
-          product.imageUrl || "",
-        );
+        const currentImageUrl = normalizeImageName(product.imageUrl || "");
 
         setOldImageUrl(currentImageUrl);
         setPreviewImage(getImageUrl(currentImageUrl));
@@ -131,8 +120,7 @@ export default function ProductEdit() {
         console.error("Lỗi tải sản phẩm:", err);
 
         setError(
-          err.response?.data?.message ||
-            "Không thể tải thông tin sản phẩm.",
+          err.response?.data?.message || "Không thể tải thông tin sản phẩm.",
         );
       } finally {
         setLoading(false);
@@ -143,13 +131,11 @@ export default function ProductEdit() {
   }, [id]);
 
   const handleChange = (event) => {
-    const { name, value, type, checked } =
-      event.target;
+    const { name, value, type, checked } = event.target;
 
     setFormData((current) => ({
       ...current,
-      [name]:
-        type === "checkbox" ? checked : value,
+      [name]: type === "checkbox" ? checked : value,
     }));
 
     setError("");
@@ -164,11 +150,7 @@ export default function ProductEdit() {
       return;
     }
 
-    const allowedTypes = [
-      "image/jpeg",
-      "image/png",
-      "image/webp",
-    ];
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
 
     if (!allowedTypes.includes(file.type)) {
       setSelectedImage(null);
@@ -218,10 +200,7 @@ export default function ProductEdit() {
       return "Vui lòng nhập tên sản phẩm.";
     }
 
-    if (
-      formData.price === "" ||
-      formData.price === null
-    ) {
+    if (formData.price === "" || formData.price === null) {
       return "Vui lòng nhập giá bán.";
     }
 
@@ -229,10 +208,7 @@ export default function ProductEdit() {
       return "Giá bán không được nhỏ hơn 0.";
     }
 
-    if (
-      formData.stockQuantity === "" ||
-      formData.stockQuantity === null
-    ) {
+    if (formData.stockQuantity === "" || formData.stockQuantity === null) {
       return "Vui lòng nhập số lượng.";
     }
 
@@ -251,6 +227,7 @@ export default function ProductEdit() {
     event.preventDefault();
 
     const validationMessage = validateForm();
+    
 
     if (validationMessage) {
       setError(validationMessage);
@@ -268,16 +245,12 @@ export default function ProductEdit() {
        * Nếu có chọn ảnh mới thì upload trước.
        */
       if (selectedImage) {
-        const uploadResult =
-          await uploadService.uploadImage(selectedImage);
+        const uploadResult = await uploadService.uploadImage(selectedImage);
 
-        const uploadedFileName =
-          getFileNameFromUploadResult(uploadResult);
+        const uploadedFileName = getFileNameFromUploadResult(uploadResult);
 
         if (!uploadedFileName) {
-          throw new Error(
-            "Upload ảnh thất bại, backend không trả về tên ảnh.",
-          );
+          throw new Error("Upload ảnh thất bại, backend không trả về tên ảnh.");
         }
 
         finalImageUrl = uploadedFileName;
@@ -287,13 +260,29 @@ export default function ProductEdit() {
         name: formData.name.trim(),
         description: formData.description.trim(),
         price: Number(formData.price),
-        stockQuantity: Number(formData.stockQuantity),
-        imageUrl: finalImageUrl,
-        featured: Boolean(formData.featured),
-        status: Boolean(formData.status),
 
         /*
-         * Gửi cả 2 kiểu để tương thích backend.
+         * Gửi cả 2 tên field để khớp Backend và Frontend.
+         * Có Backend dùng stockQuantity, có nơi lại dùng quantity.
+         */
+        stockQuantity: Number(formData.stockQuantity),
+        quantity: Number(formData.stockQuantity),
+
+        /*
+         * Ảnh sản phẩm sau khi upload.
+         */
+        imageUrl: finalImageUrl,
+
+        /*
+         * Gửi cả 2 kiểu trạng thái.
+         * Có nơi dùng status, có nơi dùng active.
+         */
+        featured: Boolean(formData.featured),
+        status: Boolean(formData.status),
+        active: Boolean(formData.status),
+
+        /*
+         * Gửi cả 2 kiểu danh mục để tương thích Backend.
          */
         categoryId: Number(formData.categoryId),
         category: {
@@ -301,11 +290,11 @@ export default function ProductEdit() {
         },
       };
 
-      const updatedProduct =
-        await productService.updateProduct(
-          id,
-          productData,
-        );
+      console.log("Dữ liệu gửi cập nhật sản phẩm:", productData);
+      const updatedProduct = await productService.updateProduct(
+        id,
+        productData,
+      );
 
       const updatedImageUrl = normalizeImageName(
         updatedProduct.imageUrl || finalImageUrl,
@@ -321,9 +310,7 @@ export default function ProductEdit() {
       setPreviewImage(getImageUrl(updatedImageUrl));
       setSelectedImage(null);
 
-      const fileInput = document.getElementById(
-        "edit-product-image",
-      );
+      const fileInput = document.getElementById("edit-product-image");
 
       if (fileInput) {
         fileInput.value = "";
@@ -344,9 +331,7 @@ export default function ProductEdit() {
   if (loading) {
     return (
       <main className="admin-product-page">
-        <p className="message">
-          Đang tải thông tin sản phẩm...
-        </p>
+        <p className="message">Đang tải thông tin sản phẩm...</p>
       </main>
     );
   }
@@ -363,35 +348,20 @@ export default function ProductEdit() {
         <button
           type="button"
           className="back-button"
-          onClick={() =>
-            navigate("/admin/products")
-          }
+          onClick={() => navigate("/admin/products")}
           disabled={submitting}
         >
           Quay lại
         </button>
       </div>
 
-      {message && (
-        <p className="form-message success-message">
-          {message}
-        </p>
-      )}
+      {message && <p className="form-message success-message">{message}</p>}
 
-      {error && (
-        <p className="form-message error-message">
-          {error}
-        </p>
-      )}
+      {error && <p className="form-message error-message">{error}</p>}
 
-      <form
-        className="product-form"
-        onSubmit={handleSubmit}
-      >
+      <form className="product-form" onSubmit={handleSubmit}>
         <div className="form-group">
-          <label htmlFor="name">
-            Tên sản phẩm
-          </label>
+          <label htmlFor="name">Tên sản phẩm</label>
 
           <input
             id="name"
@@ -405,9 +375,7 @@ export default function ProductEdit() {
         </div>
 
         <div className="form-group">
-          <label htmlFor="description">
-            Mô tả
-          </label>
+          <label htmlFor="description">Mô tả</label>
 
           <textarea
             id="description"
@@ -421,9 +389,7 @@ export default function ProductEdit() {
 
         <div className="form-row">
           <div className="form-group">
-            <label htmlFor="price">
-              Giá bán
-            </label>
+            <label htmlFor="price">Giá bán</label>
 
             <input
               id="price"
@@ -438,9 +404,7 @@ export default function ProductEdit() {
           </div>
 
           <div className="form-group">
-            <label htmlFor="stockQuantity">
-              Số lượng
-            </label>
+            <label htmlFor="stockQuantity">Số lượng</label>
 
             <input
               id="stockQuantity"
@@ -456,9 +420,7 @@ export default function ProductEdit() {
         </div>
 
         <div className="form-group">
-          <label htmlFor="categoryId">
-            Danh mục
-          </label>
+          <label htmlFor="categoryId">Danh mục</label>
 
           <select
             id="categoryId"
@@ -468,18 +430,12 @@ export default function ProductEdit() {
             required
             disabled={submitting}
           >
-            <option value="">
-              -- Chọn danh mục --
-            </option>
+            <option value="">-- Chọn danh mục --</option>
 
             {categories.map((category) => (
-              <option
-                key={category.id}
-                value={category.id}
-              >
+              <option key={category.id} value={category.id}>
                 {category.name}
-                {!category.active &&
-                category.active !== undefined
+                {!category.active && category.active !== undefined
                   ? " - Đã ẩn"
                   : ""}
               </option>
@@ -488,9 +444,7 @@ export default function ProductEdit() {
         </div>
 
         <div className="form-group">
-          <label htmlFor="edit-product-image">
-            Chọn ảnh mới
-          </label>
+          <label htmlFor="edit-product-image">Chọn ảnh mới</label>
 
           <input
             id="edit-product-image"
@@ -507,10 +461,7 @@ export default function ProductEdit() {
 
         {previewImage && (
           <div className="image-preview">
-            <img
-              src={previewImage}
-              alt="Ảnh sản phẩm"
-            />
+            <img src={previewImage} alt="Ảnh sản phẩm" />
           </div>
         )}
 
@@ -539,22 +490,14 @@ export default function ProductEdit() {
         </div>
 
         <div className="form-submit-actions">
-          <button
-            type="submit"
-            className="btn"
-            disabled={submitting}
-          >
-            {submitting
-              ? "Đang cập nhật..."
-              : "Cập nhật sản phẩm"}
+          <button type="submit" className="btn" disabled={submitting}>
+            {submitting ? "Đang cập nhật..." : "Cập nhật sản phẩm"}
           </button>
 
           <button
             type="button"
             className="cancel-button"
-            onClick={() =>
-              navigate("/admin/products")
-            }
+            onClick={() => navigate("/admin/products")}
             disabled={submitting}
           >
             Hủy

@@ -117,7 +117,7 @@ export default function Header() {
   return (
     <header className="sweet-header">
       <div className="sweet-promo-bar">
-        Nhiều ưu đãi hấp dẫn dành cho bạn
+        Suport: hoangxuanhai2k3@gmail.com
       </div>
 
       <div className="sweet-header-main">

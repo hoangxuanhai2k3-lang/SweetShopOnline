@@ -1,20 +1,15 @@
 import { useEffect, useState } from "react";
-import {
-  Link,
-  useNavigate,
-  useParams,
-} from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { useAuth } from "../../context/AuthContext";
-import { useCart } from "../../context/CartContext";
 import productService from "../../services/productService";
+import cartService from "../../services/cartService";
 
 export default function ProductDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
 
   const { isLoggedIn } = useAuth();
-  const { addToCart } = useCart();
 
   const [product, setProduct] = useState(null);
   const [quantity, setQuantity] = useState(1);
@@ -24,6 +19,13 @@ export default function ProductDetail() {
 
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [imageError, setImageError] = useState(false);
+
+  const stockQuantity = Number(
+    product?.stockQuantity ?? product?.quantity ?? 0,
+  );
+
+  const outOfStock = product ? stockQuantity <= 0 : true;
 
   useEffect(() => {
     const loadProduct = async () => {
@@ -31,15 +33,11 @@ export default function ProductDetail() {
         setLoading(true);
         setError("");
 
-        const data =
-          await productService.getProductById(id);
+        const data = await productService.getProductById(id);
 
         setProduct(data);
       } catch (err) {
-        console.error(
-          "Lỗi tải chi tiết sản phẩm:",
-          err,
-        );
+        console.error("Lỗi tải chi tiết sản phẩm:", err);
 
         setError(
           err.response?.data?.message ||
@@ -54,9 +52,7 @@ export default function ProductDetail() {
   }, [id]);
 
   const formatPrice = (price) => {
-    return Number(price || 0).toLocaleString(
-      "vi-VN",
-    );
+    return Number(price || 0).toLocaleString("vi-VN");
   };
 
   const getImageUrl = (imageUrl) => {
@@ -64,84 +60,124 @@ export default function ProductDetail() {
       return "";
     }
 
+    const value = String(imageUrl).trim();
+
     if (
-      imageUrl.startsWith("http://") ||
-      imageUrl.startsWith("https://")
+      value.startsWith("http://") ||
+      value.startsWith("https://") ||
+      value.startsWith("data:")
     ) {
-      return imageUrl;
+      return value;
     }
 
-    return `http://localhost:8080/uploads/${imageUrl}`;
+    const cleanImageUrl = value
+      .replace("http://localhost:8080/uploads/", "")
+      .replace("https://localhost:8080/uploads/", "")
+      .replace("/uploads/", "")
+      .split("/")
+      .pop()
+      .split("\\")
+      .pop();
+
+    return `http://localhost:8080/uploads/${cleanImageUrl}`;
   };
 
   const decreaseQuantity = () => {
-    setQuantity((previous) =>
-      Math.max(1, previous - 1),
-    );
+    setQuantity((previous) => Math.max(1, previous - 1));
   };
 
   const increaseQuantity = () => {
-    if (!product) {
+    if (!product || outOfStock) {
       return;
     }
 
     setQuantity((previous) =>
-      Math.min(
-        product.stockQuantity || 1,
-        previous + 1,
-      ),
+      Math.min(stockQuantity, previous + 1),
     );
   };
+const handleAddToCart = async () => {
+  const token = localStorage.getItem("token");
 
-  const handleAddToCart = async () => {
-    if (!isLoggedIn) {
-      navigate("/login");
-      return false;
-    }
 
-    if (!product?.stockQuantity) {
-      setError("Sản phẩm hiện đã hết hàng.");
-      return false;
-    }
+  if (!token) {
+    setMessage("");
+    setError("Vui lòng đăng nhập để thêm sản phẩm vào giỏ hàng.");
+    navigate("/login");
+    return false;
+  }
 
-    try {
-      setAdding(true);
-      setError("");
-      setMessage("");
+  if (!product?.id) {
+    setMessage("");
+    setError("Không tìm thấy sản phẩm.");
+    return false;
+  }
 
-      await addToCart(
-        product.id,
-        quantity,
-      );
+  if (outOfStock) {
+    setMessage("");
+    setError("Sản phẩm hiện đã hết hàng.");
+    return false;
+  }
 
-      setMessage(
-        `Đã thêm ${quantity} sản phẩm vào giỏ hàng.`,
-      );
+  if (quantity > stockQuantity) {
+    setMessage("");
+    setError(`Chỉ còn ${stockQuantity} sản phẩm trong kho.`);
+    return false;
+  }
 
-      return true;
-    } catch (err) {
-      console.error(
-        "Lỗi thêm sản phẩm vào giỏ:",
-        err,
-      );
+  try {
+    setAdding(true);
+    setMessage("");
+    setError("");
 
+    const cartData = await cartService.addItem(
+      product.id,
+      quantity,
+    );
+
+   
+
+    setMessage(`Đã thêm ${quantity} sản phẩm vào giỏ hàng.`);
+    return true;
+  } catch (err) {
+    console.error("Lỗi thêm sản phẩm vào giỏ:", err);
+
+    setMessage("");
+
+    if (err.response?.status === 401) {
       setError(
-        err.response?.data?.message ||
-          "Không thể thêm sản phẩm vào giỏ hàng.",
+        "Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.",
       );
-
       return false;
-    } finally {
-      setAdding(false);
+    }
+
+    setError(
+      err.response?.data?.message ||
+        "Không thể thêm sản phẩm vào giỏ hàng.",
+    );
+
+    return false;
+  } finally {
+    setAdding(false);
+  }
+};
+
+  const handleBuyNow = async () => {
+    const success = await handleAddToCart();
+
+    if (success) {
+      navigate("/cart");
     }
   };
 
-  const handleBuyNow = async () => {
-    const added = await handleAddToCart();
+  const handleQuantityInputChange = (event) => {
+    const value = Number(event.target.value);
 
-    if (added) {
-      navigate("/cart");
+    if (!value || value < 1) {
+      setQuantity(1);
+      return;
     }
+
+    setQuantity(Math.min(stockQuantity, value));
   };
 
   if (loading) {
@@ -159,10 +195,7 @@ export default function ProductDetail() {
           {error}
         </div>
 
-        <Link
-          to="/products"
-          className="product-detail-back"
-        >
+        <Link to="/products" className="product-detail-back">
           Quay lại danh sách sản phẩm
         </Link>
       </main>
@@ -172,9 +205,6 @@ export default function ProductDetail() {
   if (!product) {
     return null;
   }
-
-  const outOfStock =
-    Number(product.stockQuantity || 0) <= 0;
 
   return (
     <main className="container product-detail-page">
@@ -200,10 +230,11 @@ export default function ProductDetail() {
 
       <section className="product-detail-layout">
         <div className="product-detail-image">
-          {product.imageUrl ? (
+          {product.imageUrl && !imageError ? (
             <img
               src={getImageUrl(product.imageUrl)}
               alt={product.name}
+              onError={() => setImageError(true)}
             />
           ) : (
             <span>🍰</span>
@@ -228,14 +259,12 @@ export default function ProductDetail() {
 
             <strong
               className={
-                outOfStock
-                  ? "out-of-stock"
-                  : "in-stock"
+                outOfStock ? "out-of-stock" : "in-stock"
               }
             >
               {outOfStock
                 ? "Hết hàng"
-                : `Còn ${product.stockQuantity} sản phẩm`}
+                : `Còn ${stockQuantity} sản phẩm`}
             </strong>
           </div>
 
@@ -256,7 +285,7 @@ export default function ProductDetail() {
                 <button
                   type="button"
                   onClick={decreaseQuantity}
-                  disabled={quantity <= 1}
+                  disabled={quantity <= 1 || adding}
                 >
                   −
                 </button>
@@ -264,32 +293,16 @@ export default function ProductDetail() {
                 <input
                   type="number"
                   min="1"
-                  max={product.stockQuantity}
+                  max={stockQuantity}
                   value={quantity}
-                  onChange={(event) => {
-                    const value = Number(
-                      event.target.value,
-                    );
-
-                    setQuantity(
-                      Math.max(
-                        1,
-                        Math.min(
-                          product.stockQuantity,
-                          value || 1,
-                        ),
-                      ),
-                    );
-                  }}
+                  onChange={handleQuantityInputChange}
+                  disabled={adding}
                 />
 
                 <button
                   type="button"
                   onClick={increaseQuantity}
-                  disabled={
-                    quantity >=
-                    product.stockQuantity
-                  }
+                  disabled={quantity >= stockQuantity || adding}
                 >
                   +
                 </button>
@@ -300,29 +313,24 @@ export default function ProductDetail() {
           <div className="product-detail-actions">
             <button
               type="button"
-              className="detail-add-cart-button"
+              className="detail-cart-button"
               disabled={adding || outOfStock}
               onClick={handleAddToCart}
             >
-              {adding
-                ? "Đang thêm..."
-                : "Thêm vào giỏ"}
+              {adding ? "Đang thêm..." : "Thêm vào giỏ"}
             </button>
 
             <button
               type="button"
-              className="detail-buy-now-button"
+              className="detail-buy-button"
               disabled={adding || outOfStock}
               onClick={handleBuyNow}
             >
-              Mua ngay
+              {outOfStock ? "Hết hàng" : "Mua ngay"}
             </button>
           </div>
 
-          <Link
-            to="/products"
-            className="product-detail-back"
-          >
+          <Link to="/products" className="product-detail-back">
             ← Tiếp tục xem sản phẩm
           </Link>
         </div>
@@ -330,4 +338,3 @@ export default function ProductDetail() {
     </main>
   );
 }
-
