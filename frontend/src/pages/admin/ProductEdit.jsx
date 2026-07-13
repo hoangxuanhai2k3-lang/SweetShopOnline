@@ -4,6 +4,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import categoryService from "../../services/categoryService";
 import productService from "../../services/productService";
 import uploadService from "../../services/uploadService";
+import RichTextEditor from "../../components/RichTextEditor";
 
 export default function ProductEdit() {
   const { id } = useParams();
@@ -227,7 +228,6 @@ export default function ProductEdit() {
     event.preventDefault();
 
     const validationMessage = validateForm();
-    
 
     if (validationMessage) {
       setError(validationMessage);
@@ -377,13 +377,14 @@ export default function ProductEdit() {
         <div className="form-group">
           <label htmlFor="description">Mô tả</label>
 
-          <textarea
-            id="description"
-            name="description"
-            rows="4"
+          <RichTextEditor
             value={formData.description}
-            onChange={handleChange}
-            disabled={submitting}
+            onChange={(value) =>
+              setFormData((current) => ({
+                ...current,
+                description: value,
+              }))
+            }
           />
         </div>
 

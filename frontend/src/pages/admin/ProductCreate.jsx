@@ -5,6 +5,8 @@ import categoryService from "../../services/categoryService";
 import productService from "../../services/productService";
 import uploadService from "../../services/uploadService";
 
+import RichTextEditor from "../../components/RichTextEditor";
+
 export default function ProductCreate() {
   const navigate = useNavigate();
 
@@ -32,15 +34,9 @@ export default function ProductCreate() {
 
     let imageUrl = String(value).trim();
 
-    imageUrl = imageUrl.replace(
-      "http://localhost:8080/uploads/",
-      "",
-    );
+    imageUrl = imageUrl.replace("http://localhost:8080/uploads/", "");
 
-    imageUrl = imageUrl.replace(
-      "https://localhost:8080/uploads/",
-      "",
-    );
+    imageUrl = imageUrl.replace("https://localhost:8080/uploads/", "");
 
     imageUrl = imageUrl.replace("/uploads/", "");
 
@@ -76,9 +72,7 @@ export default function ProductCreate() {
         const data = await categoryService.getAllCategories();
 
         setCategories(
-          (data || []).filter(
-            (category) => category.active === true,
-          ),
+          (data || []).filter((category) => category.active === true),
         );
       } catch (err) {
         console.error("Lỗi tải danh mục:", err);
@@ -109,11 +103,7 @@ export default function ProductCreate() {
       return;
     }
 
-    const allowedTypes = [
-      "image/jpeg",
-      "image/png",
-      "image/webp",
-    ];
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
 
     if (!allowedTypes.includes(file.type)) {
       setSelectedImage(null);
@@ -151,10 +141,7 @@ export default function ProductCreate() {
       return "Giá bán không được nhỏ hơn 0.";
     }
 
-    if (
-      formData.stockQuantity === "" ||
-      formData.stockQuantity === null
-    ) {
+    if (formData.stockQuantity === "" || formData.stockQuantity === null) {
       return "Vui lòng nhập số lượng.";
     }
 
@@ -186,11 +173,9 @@ export default function ProductCreate() {
       let imageFileName = "";
 
       if (selectedImage) {
-        const uploadResult =
-          await uploadService.uploadImage(selectedImage);
+        const uploadResult = await uploadService.uploadImage(selectedImage);
 
-        imageFileName =
-          getFileNameFromUploadResult(uploadResult);
+        imageFileName = getFileNameFromUploadResult(uploadResult);
 
         if (!imageFileName) {
           throw new Error(
@@ -255,16 +240,9 @@ export default function ProductCreate() {
         </button>
       </div>
 
-      {error && (
-        <p className="form-message error-message">
-          {error}
-        </p>
-      )}
+      {error && <p className="form-message error-message">{error}</p>}
 
-      <form
-        className="product-form"
-        onSubmit={handleSubmit}
-      >
+      <form className="product-form" onSubmit={handleSubmit}>
         <div className="form-group">
           <label htmlFor="name">Tên sản phẩm</label>
 
@@ -282,13 +260,14 @@ export default function ProductCreate() {
         <div className="form-group">
           <label htmlFor="description">Mô tả</label>
 
-          <textarea
-            id="description"
-            name="description"
-            rows="4"
+          <RichTextEditor
             value={formData.description}
-            onChange={handleChange}
-            disabled={submitting}
+            onChange={(value) =>
+              setFormData((current) => ({
+                ...current,
+                description: value,
+              }))
+            }
           />
         </div>
 
@@ -309,9 +288,7 @@ export default function ProductCreate() {
           </div>
 
           <div className="form-group">
-            <label htmlFor="stockQuantity">
-              Số lượng
-            </label>
+            <label htmlFor="stockQuantity">Số lượng</label>
 
             <input
               id="stockQuantity"
@@ -340,10 +317,7 @@ export default function ProductCreate() {
             <option value="">-- Chọn danh mục --</option>
 
             {categories.map((category) => (
-              <option
-                key={category.id}
-                value={category.id}
-              >
+              <option key={category.id} value={category.id}>
                 {category.name}
               </option>
             ))}
@@ -351,9 +325,7 @@ export default function ProductCreate() {
         </div>
 
         <div className="form-group">
-          <label htmlFor="product-image">
-            Hình ảnh sản phẩm
-          </label>
+          <label htmlFor="product-image">Hình ảnh sản phẩm</label>
 
           <input
             id="product-image"
@@ -366,10 +338,7 @@ export default function ProductCreate() {
 
         {previewImage && (
           <div className="image-preview">
-            <img
-              src={previewImage}
-              alt="Ảnh xem trước"
-            />
+            <img src={previewImage} alt="Ảnh xem trước" />
           </div>
         )}
 
@@ -398,14 +367,8 @@ export default function ProductCreate() {
         </div>
 
         <div className="form-submit-actions">
-          <button
-            type="submit"
-            className="btn"
-            disabled={submitting}
-          >
-            {submitting
-              ? "Đang thêm..."
-              : "Thêm sản phẩm"}
+          <button type="submit" className="btn" disabled={submitting}>
+            {submitting ? "Đang thêm..." : "Thêm sản phẩm"}
           </button>
 
           <button

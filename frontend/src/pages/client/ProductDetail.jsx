@@ -259,10 +259,12 @@ export default function ProductDetail() {
           <div className="product-detail-description">
             <h3>Mô tả sản phẩm</h3>
 
-            <p>
-              {product.description ||
-                "Sản phẩm thơm ngon được chuẩn bị tại SweetShop."}
-            </p>
+            <div
+              className="product-description-content"
+              dangerouslySetInnerHTML={{
+                __html: product.description || "Chưa có mô tả sản phẩm.",
+              }}
+            />
           </div>
 
           {!outOfStock && (

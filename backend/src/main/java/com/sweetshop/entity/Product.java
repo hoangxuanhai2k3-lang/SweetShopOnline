@@ -21,9 +21,9 @@ public class Product {
     @Column(nullable = false, length = 150)
     private String name;
 
-    @Column(columnDefinition = "TEXT")
+    @Column(columnDefinition = "LONGTEXT")
     private String description;
-
+    
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal price;
 
