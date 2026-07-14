@@ -46,17 +46,19 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String path = request.getRequestURI();
         String method = request.getMethod();
 
-        String authorizationHeader =
-                request.getHeader(HttpHeaders.AUTHORIZATION);
+        String authorizationHeader = request.getHeader(HttpHeaders.AUTHORIZATION);
 
         System.out.println("===== JWT FILTER =====");
         System.out.println("Path: " + path);
         System.out.println("Method: " + method);
         System.out.println("Has Bearer: "
                 + (authorizationHeader != null
-                && authorizationHeader.startsWith("Bearer ")));
+                        && authorizationHeader.startsWith("Bearer ")));
 
-        if (isPublicRequest(method, path)) {
+        boolean hasBearerToken = authorizationHeader != null
+                && authorizationHeader.startsWith("Bearer ");
+
+        if (isPublicRequest(method, path) && !hasBearerToken) {
             filterChain.doFilter(request, response);
             return;
         }
@@ -112,15 +114,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             System.out.println("Role: " + roleName);
 
             if (tokenValid && userEnabled) {
-                SimpleGrantedAuthority authority =
-                        new SimpleGrantedAuthority(
-                                "ROLE_" + roleName);
+                SimpleGrantedAuthority authority = new SimpleGrantedAuthority(
+                        "ROLE_" + roleName);
 
-                UsernamePasswordAuthenticationToken authentication =
-                        new UsernamePasswordAuthenticationToken(
-                                user.getEmail(),
-                                null,
-                                Collections.singletonList(authority));
+                UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
+                        user.getEmail(),
+                        null,
+                        Collections.singletonList(authority));
 
                 authentication.setDetails(
                         new WebAuthenticationDetailsSource()
@@ -152,6 +152,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private boolean isPublicRequest(
             String method,
             String path) {
+        if (path.startsWith("/api/chatbot")) {
+            return true;
+        }
 
         if ("OPTIONS".equalsIgnoreCase(method)) {
             return true;
@@ -193,7 +196,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         if ("GET".equalsIgnoreCase(method)
                 && (path.equals("/api/payments/vnpay/return")
-                || path.equals("/api/payments/vnpay/ipn"))) {
+                        || path.equals("/api/payments/vnpay/ipn"))) {
             return true;
         }
 

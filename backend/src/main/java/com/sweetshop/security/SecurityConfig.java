@@ -63,6 +63,15 @@ public class SecurityConfig {
                                                 .permitAll()
 
                                                 /*
+                                                 * Cho phép khách hàng và admin gọi chatbot.
+                                                 */
+                                                /*
+                                                 * Cho phép khách hàng và admin gọi chatbot.
+                                                 */
+                                                .requestMatchers("/api/chatbot/**")
+                                                .permitAll()
+
+                                                /*
                                                  * API đăng ký và đăng nhập.
                                                  */
                                                 .requestMatchers("/api/auth/**")

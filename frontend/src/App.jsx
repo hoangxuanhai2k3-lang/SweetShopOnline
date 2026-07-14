@@ -27,6 +27,7 @@ import PaymentResult from "./pages/client/PaymentResult";
 import Contact from "./pages/client/Contact";
 import Profile from "./pages/client/Profile";
 import StoreSystem from "./pages/client/StoreSystem";
+import Notifications from "./pages/client/Notifications";
 
 // ================= ĐĂNG NHẬP, ĐĂNG KÝ =================
 
@@ -61,6 +62,9 @@ import PostEdit from "./pages/admin/PostEdit";
 import PostList from "./pages/client/PostList";
 import PostDetail from "./pages/client/PostDetail";
 
+import ChatWidget from "./components/ChatWidget";
+import "./styles/chatbot.css";
+
 export default function App() {
   const { user, isAdmin, loadingAuth } = useAuth();
 
@@ -73,7 +77,10 @@ export default function App() {
   if (loadingAuth) {
     return null;
   }
+
+
   return (
+      <>
     <Routes>
       {/* =================================================
           KHU VỰC KHÁCH HÀNG
@@ -115,6 +122,8 @@ export default function App() {
         <Route path="/payment/result" element={<PaymentResult />} />
 
         {/* ================= PHẢI ĐĂNG NHẬP ================= */}
+
+        <Route path="/notifications" element={<Notifications />} />
 
         <Route
           path="/cart"
@@ -241,5 +250,7 @@ export default function App() {
         />
       </Route>
     </Routes>
+        <ChatWidget />
+  </>
   );
 }
