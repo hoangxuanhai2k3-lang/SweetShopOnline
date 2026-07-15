@@ -82,6 +82,37 @@ export default function ProductCard({ product }) {
       setBuying(false);
     }
   };
+  const getPlainTextFromHtml = (html) => {
+    if (!html) {
+      return "";
+    }
+
+    const tempElement = document.createElement("div");
+    tempElement.innerHTML = html;
+
+    return (tempElement.textContent || tempElement.innerText || "")
+      .replace(/\s+/g, " ")
+      .trim();
+  };
+
+  const truncateWords = (text, maxWords = 6) => {
+    if (!text) {
+      return "";
+    }
+
+    const words = text.split(" ");
+
+    if (words.length <= maxWords) {
+      return text;
+    }
+
+    return words.slice(0, maxWords).join(" ") + "...";
+  };
+
+  const shortDescription = truncateWords(
+    getPlainTextFromHtml(product.description),
+    6,
+  );
 
   return (
     <article className="card product-card">
@@ -99,15 +130,13 @@ export default function ProductCard({ product }) {
 
       <div className="product-card-body">
         <p className="product-category">
-          {product.category?.name ||
-            product.categoryName ||
-            "Chưa có danh mục"}
+          {product.category?.name || product.categoryName || "Chưa có danh mục"}
         </p>
 
         <h3>{product.name}</h3>
 
-        <p className="product-description">
-          {product.description || "Sản phẩm thơm ngon tại SweetShop."}
+        <p className="product-card-description">
+          {shortDescription || "Sản phẩm SweetShop"}
         </p>
 
         <p className="product-stock">

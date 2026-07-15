@@ -54,22 +54,22 @@ const heroSlides = [
 
 const categories = [
   {
-    icon: "🎂",
+    icon: "/images/category-cake.png",
     name: "Bánh kem",
     description: "Bánh sinh nhật mềm mịn, trang trí đẹp mắt.",
   },
   {
-    icon: "🧁",
+    icon: "/images/category-cupcake.png",
     name: "Cupcake",
     description: "Nhỏ xinh, nhiều hương vị và phù hợp làm quà.",
   },
   {
-    icon: "🍪",
+    icon: "/images/category-cookie.png",
     name: "Bánh quy",
     description: "Giòn thơm, dễ thưởng thức cùng trà và cà phê.",
   },
   {
-    icon: "🍩",
+    icon: "/images/category-donut.png",
     name: "Donut",
     description: "Mềm ngon, phủ sốt hấp dẫn và nhiều màu sắc.",
   },
@@ -315,7 +315,13 @@ export default function Home() {
               to="/products"
               className="home-category-card"
             >
-              <div className="home-category-icon">{category.icon}</div>
+              <div className="home-category-icon">
+                {category.icon.startsWith("/") ? (
+                  <img src={category.icon} alt={category.name} />
+                ) : (
+                  category.icon
+                )}
+              </div>
 
               <h3>{category.name}</h3>
 

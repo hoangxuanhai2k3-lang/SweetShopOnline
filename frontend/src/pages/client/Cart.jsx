@@ -13,7 +13,7 @@ export default function Cart() {
 
   const [processingId, setProcessingId] = useState(null);
   const [error, setError] = useState("");
-
+  const [message, setMessage] = useState("");
   const [selectedItemIds, setSelectedItemIds] = useState([]);
   const [selectionTouched, setSelectionTouched] = useState(false);
 
@@ -89,19 +89,27 @@ export default function Cart() {
       setSelectedItemIds(cart.items.map((item) => item.cartItemId));
     }
   };
-
   const handleQuantityChange = async (item, newQuantity) => {
+    const stockQuantity = Number(item.stockQuantity || 0);
+
+    const productName =
+      item.productName || item.name || item.product?.name || "sản phẩm này";
+
     if (newQuantity < 1) {
       return;
     }
 
-    if (newQuantity > item.stockQuantity) {
-      setError(`Sản phẩm chỉ còn ${item.stockQuantity} sản phẩm trong kho.`);
+    if (newQuantity > stockQuantity) {
+      setMessage("");
+      setError(
+        `"${productName}" chỉ còn ${stockQuantity} sản phẩm trong kho. Bạn không thể chọn ${newQuantity} sản phẩm.`,
+      );
       return;
     }
 
     try {
       setError("");
+      setMessage("");
       setProcessingId(item.cartItemId);
 
       await updateQuantity(item.cartItemId, newQuantity);
@@ -115,28 +123,48 @@ export default function Cart() {
   };
 
   const handleRemove = async (item) => {
-    const confirmed = window.confirm(
-      `Bạn có chắc muốn xóa "${item.productName}" khỏi giỏ hàng không?`,
+    if (!item) {
+      setError("Không tìm thấy sản phẩm cần xóa.");
+      return;
+    }
+
+    const cartItemId = item.cartItemId;
+
+    const productName =
+      item.productName || item.name || item.product?.name || "sản phẩm này";
+
+    if (!cartItemId) {
+      setError("Không tìm thấy mã sản phẩm trong giỏ hàng.");
+      return;
+    }
+
+    const confirmRemove = window.confirm(
+      `Bạn có chắc muốn xóa "${productName}" khỏi giỏ hàng không?`,
     );
 
-    if (!confirmed) {
+    if (!confirmRemove) {
       return;
     }
 
     try {
       setError("");
-      setProcessingId(item.cartItemId);
+      setMessage("");
+      setProcessingId(cartItemId);
 
-      await removeFromCart(item.cartItemId);
+      await removeFromCart(cartItemId);
 
-      setSelectedItemIds((currentSelectedIds) =>
-        currentSelectedIds.filter((id) => id !== item.cartItemId),
+      setSelectedItemIds((currentIds) =>
+        currentIds.filter((id) => Number(id) !== Number(cartItemId)),
       );
+
+      setMessage(`Đã xóa "${productName}" khỏi giỏ hàng.`);
     } catch (err) {
-      console.error("Lỗi xóa sản phẩm:", err);
+      console.error("Lỗi xóa sản phẩm khỏi giỏ:", err);
 
       setError(
-        err.response?.data?.message || "Không thể xóa sản phẩm khỏi giỏ.",
+        err.response?.data?.message ||
+          err.message ||
+          "Không thể xóa sản phẩm khỏi giỏ hàng.",
       );
     } finally {
       setProcessingId(null);
@@ -197,6 +225,8 @@ export default function Cart() {
       <div className="cart-page-header">
         <div>
           <h2>Giỏ hàng của bạn</h2>
+          {message && <p className="form-message success-message">{message}</p>}
+          {error && <p className="form-message error-message">{error}</p>}
 
           <p>Tick chọn sản phẩm bạn muốn đặt hàng.</p>
         </div>
@@ -211,8 +241,6 @@ export default function Cart() {
           </button>
         )}
       </div>
-
-      {error && <p className="form-message error-message">{error}</p>}
 
       {cart.items.length === 0 ? (
         <section className="empty-cart">
@@ -296,10 +324,7 @@ export default function Cart() {
 
                     <button
                       type="button"
-                      disabled={
-                        processingId === item.cartItemId ||
-                        item.quantity >= item.stockQuantity
-                      }
+                      disabled={processingId === item.cartItemId}
                       onClick={() =>
                         handleQuantityChange(item, item.quantity + 1)
                       }
@@ -311,11 +336,9 @@ export default function Cart() {
                   <p className="cart-item-subtotal">
                     {formatPrice(item.subtotal)} đ
                   </p>
-
                   <button
                     type="button"
-                    className="remove-cart-item"
-                    disabled={processingId === item.cartItemId}
+                    className="cart-remove-button"
                     onClick={() => handleRemove(item)}
                   >
                     Xóa

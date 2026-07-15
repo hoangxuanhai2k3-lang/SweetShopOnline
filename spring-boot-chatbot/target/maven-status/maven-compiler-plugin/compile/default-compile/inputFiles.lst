@@ -1,0 +1,13 @@
+D:\SweetShopOnline\spring-boot-chatbot\src\main\java\com\example\chatbot\controller\AdminController.java
+D:\SweetShopOnline\spring-boot-chatbot\src\main\java\com\example\chatbot\model\Conversation.java
+D:\SweetShopOnline\spring-boot-chatbot\src\main\java\com\example\chatbot\model\Product.java
+D:\SweetShopOnline\spring-boot-chatbot\src\main\java\com\example\chatbot\controller\ChatbotController.java
+D:\SweetShopOnline\spring-boot-chatbot\src\main\java\com\example\chatbot\service\ProductService.java
+D:\SweetShopOnline\spring-boot-chatbot\src\main\java\com\example\chatbot\config\DatabaseConfig.java
+D:\SweetShopOnline\spring-boot-chatbot\src\main\java\com\example\chatbot\dto\ChatResponse.java
+D:\SweetShopOnline\spring-boot-chatbot\src\main\java\com\example\chatbot\service\ChatbotService.java
+D:\SweetShopOnline\spring-boot-chatbot\src\main\java\com\example\chatbot\repository\ProductRepository.java
+D:\SweetShopOnline\spring-boot-chatbot\src\main\java\com\example\chatbot\ChatbotApplication.java
+D:\SweetShopOnline\spring-boot-chatbot\src\main\java\com\example\chatbot\repository\ConversationRepository.java
+D:\SweetShopOnline\spring-boot-chatbot\src\main\java\com\example\chatbot\dto\ChatRequest.java
+D:\SweetShopOnline\spring-boot-chatbot\src\main\java\com\example\chatbot\model\Message.java

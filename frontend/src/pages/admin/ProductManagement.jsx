@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+
 import productService from "../../services/productService";
 
 export default function ProductManagement() {
@@ -10,6 +11,7 @@ export default function ProductManagement() {
 
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
+  const [keyword, setKeyword] = useState("");
   const [error, setError] = useState("");
 
   const getImageUrl = (imageUrl) => {
@@ -82,15 +84,33 @@ export default function ProductManagement() {
     loadProducts();
   }, []);
 
-  const totalPages = Math.ceil(products.length / PRODUCTS_PER_PAGE);
+  const filteredProducts = useMemo(() => {
+    const normalizedKeyword = keyword.trim().toLowerCase();
+
+    if (!normalizedKeyword) {
+      return products;
+    }
+
+    return products.filter((product) => {
+      const productName = String(product.name || "").toLowerCase();
+
+      return productName.includes(normalizedKeyword);
+    });
+  }, [products, keyword]);
+
+  const totalPages = Math.ceil(filteredProducts.length / PRODUCTS_PER_PAGE);
 
   const currentProducts = useMemo(() => {
     const startIndex = (currentPage - 1) * PRODUCTS_PER_PAGE;
-
     const endIndex = startIndex + PRODUCTS_PER_PAGE;
 
-    return products.slice(startIndex, endIndex);
-  }, [products, currentPage]);
+    return filteredProducts.slice(startIndex, endIndex);
+  }, [filteredProducts, currentPage]);
+
+  const handleSearchChange = (event) => {
+    setKeyword(event.target.value);
+    setCurrentPage(1);
+  };
 
   const handlePageChange = (page) => {
     if (page < 1 || page > totalPages) {
@@ -156,148 +176,164 @@ export default function ProductManagement() {
         <p className="message">Chưa có sản phẩm nào.</p>
       ) : (
         <>
-          <div className="admin-table-wrapper">
-            <table className="admin-table">
-              <thead>
-                <tr>
-                  <th>Ảnh</th>
-                  <th>Tên sản phẩm</th>
-                  <th>Danh mục</th>
-                  <th>Giá</th>
-                  <th>Số lượng</th>
-                  <th>Trạng thái</th>
-                  <th>Thao tác</th>
-                </tr>
-              </thead>
-
-              <tbody>
-                {currentProducts.map((product) => (
-                  <tr key={product.id}>
-                    <td>
-                      <div className="admin-product-image">
-                        {product.imageUrl ? (
-                          <>
-                            <img
-                              src={getImageUrl(product.imageUrl)}
-                              alt={product.name}
-                              onError={(event) => {
-                                event.currentTarget.style.display = "none";
-
-                                const fallback =
-                                  event.currentTarget.nextElementSibling;
-
-                                if (fallback) {
-                                  fallback.style.display = "inline-flex";
-                                }
-                              }}
-                            />
-
-                            <span
-                              className="image-fallback-icon"
-                              style={{ display: "none" }}
-                            >
-                              🍰
-                            </span>
-                          </>
-                        ) : (
-                          <span className="image-fallback-icon">🍰</span>
-                        )}
-                      </div>
-                    </td>
-
-                    <td>
-                      <strong>{product.name}</strong>
-
-                      {product.featured && (
-                        <span className="featured-label">Nổi bật</span>
-                      )}
-                    </td>
-
-                    <td>
-                      {product.category?.name ||
-                        product.categoryName ||
-                        "Chưa có danh mục"}
-                    </td>
-
-                    <td>{formatPrice(product.price)} đ</td>
-
-                    <td>{product.stockQuantity ?? product.quantity ?? 0}</td>
-
-                    <td>
-                      <span
-                        className={
-                          product.status || product.active
-                            ? "status-badge status-active"
-                            : "status-badge status-hidden"
-                        }
-                      >
-                        {product.status || product.active
-                          ? "Đang hoạt động"
-                          : "Đã ẩn"}
-                      </span>
-                    </td>
-
-                    <td>
-                      <div className="admin-actions">
-                        <Link
-                          to={`/admin/products/edit/${product.id}`}
-                          className="action-button edit-button"
-                        >
-                          Sửa
-                        </Link>
-
-                        <button
-                          type="button"
-                          className="action-button delete-button"
-                          onClick={() => handleDeleteProduct(product)}
-                        >
-                          Xóa
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="admin-product-toolbar">
+            <input
+              type="text"
+              value={keyword}
+              onChange={handleSearchChange}
+              placeholder="Tìm theo tên sản phẩm..."
+            />
           </div>
 
-          {totalPages > 1 && (
-            <div className="admin-pagination">
-              <button
-                type="button"
-                className="pagination-button"
-                disabled={currentPage === 1}
-                onClick={() => handlePageChange(currentPage - 1)}
-              >
-                ‹ Trước
-              </button>
+          {filteredProducts.length === 0 ? (
+            <p className="message">Không tìm thấy sản phẩm phù hợp.</p>
+          ) : (
+            <>
+              <div className="admin-table-wrapper">
+                <table className="admin-table">
+                  <thead>
+                    <tr>
+                      <th>Ảnh</th>
+                      <th>Tên sản phẩm</th>
+                      <th>Danh mục</th>
+                      <th>Giá</th>
+                      <th>Số lượng</th>
+                      <th>Trạng thái</th>
+                      <th>Thao tác</th>
+                    </tr>
+                  </thead>
 
-              {Array.from({ length: totalPages }, (_, index) => index + 1).map(
-                (page) => (
+                  <tbody>
+                    {currentProducts.map((product) => (
+                      <tr key={product.id}>
+                        <td>
+                          <div className="admin-product-image">
+                            {product.imageUrl ? (
+                              <>
+                                <img
+                                  src={getImageUrl(product.imageUrl)}
+                                  alt={product.name}
+                                  onError={(event) => {
+                                    event.currentTarget.style.display = "none";
+
+                                    const fallback =
+                                      event.currentTarget.nextElementSibling;
+
+                                    if (fallback) {
+                                      fallback.style.display = "inline-flex";
+                                    }
+                                  }}
+                                />
+
+                                <span
+                                  className="image-fallback-icon"
+                                  style={{ display: "none" }}
+                                >
+                                  🍰
+                                </span>
+                              </>
+                            ) : (
+                              <span className="image-fallback-icon">🍰</span>
+                            )}
+                          </div>
+                        </td>
+
+                        <td>
+                          <strong>{product.name}</strong>
+
+                          {product.featured && (
+                            <span className="featured-label">Nổi bật</span>
+                          )}
+                        </td>
+
+                        <td>
+                          {product.category?.name ||
+                            product.categoryName ||
+                            "Chưa có danh mục"}
+                        </td>
+
+                        <td>{formatPrice(product.price)} đ</td>
+
+                        <td>{product.stockQuantity ?? product.quantity ?? 0}</td>
+
+                        <td>
+                          <span
+                            className={
+                              product.status || product.active
+                                ? "status-badge status-active"
+                                : "status-badge status-hidden"
+                            }
+                          >
+                            {product.status || product.active
+                              ? "Đang hoạt động"
+                              : "Đã ẩn"}
+                          </span>
+                        </td>
+
+                        <td>
+                          <div className="admin-actions">
+                            <Link
+                              to={`/admin/products/edit/${product.id}`}
+                              className="action-button edit-button"
+                            >
+                              Sửa
+                            </Link>
+
+                            <button
+                              type="button"
+                              className="action-button delete-button"
+                              onClick={() => handleDeleteProduct(product)}
+                            >
+                              Xóa
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {totalPages > 1 && (
+                <div className="admin-pagination">
                   <button
-                    key={page}
                     type="button"
-                    className={
-                      currentPage === page
-                        ? "pagination-button active"
-                        : "pagination-button"
-                    }
-                    onClick={() => handlePageChange(page)}
+                    className="pagination-button"
+                    disabled={currentPage === 1}
+                    onClick={() => handlePageChange(currentPage - 1)}
                   >
-                    {page}
+                    ‹ Trước
                   </button>
-                ),
-              )}
 
-              <button
-                type="button"
-                className="pagination-button"
-                disabled={currentPage === totalPages}
-                onClick={() => handlePageChange(currentPage + 1)}
-              >
-                Sau ›
-              </button>
-            </div>
+                  {Array.from(
+                    { length: totalPages },
+                    (_, index) => index + 1,
+                  ).map((page) => (
+                    <button
+                      key={page}
+                      type="button"
+                      className={
+                        currentPage === page
+                          ? "pagination-button active"
+                          : "pagination-button"
+                      }
+                      onClick={() => handlePageChange(page)}
+                    >
+                      {page}
+                    </button>
+                  ))}
+
+                  <button
+                    type="button"
+                    className="pagination-button"
+                    disabled={currentPage === totalPages}
+                    onClick={() => handlePageChange(currentPage + 1)}
+                  >
+                    Sau ›
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </>
       )}

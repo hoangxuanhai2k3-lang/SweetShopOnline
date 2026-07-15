@@ -1,21 +1,16 @@
-
-import {
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import contactService from "../../services/contactService";
 
 export default function AdminContacts() {
   const [contacts, setContacts] = useState([]);
-  const [selectedContact, setSelectedContact] =
-    useState(null);
+  const [selectedContact, setSelectedContact] = useState(null);
 
   const [keyword, setKeyword] = useState("");
   const [loading, setLoading] = useState(true);
-  const [deletingId, setDeletingId] =
-    useState(null);
+  const [deletingId, setDeletingId] = useState(null);
+  const [replyContent, setReplyContent] = useState("");
+  const [replyingId, setReplyingId] = useState(null);
 
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -25,19 +20,14 @@ export default function AdminContacts() {
       setLoading(true);
       setError("");
 
-      const data =
-        await contactService.getAllContacts();
+      const data = await contactService.getAllContacts();
 
       setContacts(data);
     } catch (err) {
-      console.error(
-        "Lỗi tải danh sách liên hệ:",
-        err,
-      );
+      console.error("Lỗi tải danh sách liên hệ:", err);
 
       setError(
-        err.response?.data?.message ||
-          "Không thể tải danh sách liên hệ.",
+        err.response?.data?.message || "Không thể tải danh sách liên hệ.",
       );
     } finally {
       setLoading(false);
@@ -49,8 +39,7 @@ export default function AdminContacts() {
   }, []);
 
   const filteredContacts = useMemo(() => {
-    const normalizedKeyword =
-      keyword.trim().toLowerCase();
+    const normalizedKeyword = keyword.trim().toLowerCase();
 
     if (!normalizedKeyword) {
       return contacts;
@@ -58,18 +47,10 @@ export default function AdminContacts() {
 
     return contacts.filter((contact) => {
       return (
-        contact.fullName
-          ?.toLowerCase()
-          .includes(normalizedKeyword) ||
-        contact.email
-          ?.toLowerCase()
-          .includes(normalizedKeyword) ||
-        contact.phone
-          ?.toLowerCase()
-          .includes(normalizedKeyword) ||
-        contact.message
-          ?.toLowerCase()
-          .includes(normalizedKeyword)
+        contact.fullName?.toLowerCase().includes(normalizedKeyword) ||
+        contact.email?.toLowerCase().includes(normalizedKeyword) ||
+        contact.phone?.toLowerCase().includes(normalizedKeyword) ||
+        contact.message?.toLowerCase().includes(normalizedKeyword)
       );
     });
   }, [contacts, keyword]);
@@ -79,9 +60,7 @@ export default function AdminContacts() {
       return "";
     }
 
-    return new Date(dateValue).toLocaleString(
-      "vi-VN",
-    );
+    return new Date(dateValue).toLocaleString("vi-VN");
   };
 
   const shortenMessage = (value) => {
@@ -96,9 +75,7 @@ export default function AdminContacts() {
     return `${value.slice(0, 90)}...`;
   };
 
-  const handleDeleteContact = async (
-    contact,
-  ) => {
+  const handleDeleteContact = async (contact) => {
     const confirmed = window.confirm(
       `Bạn có chắc muốn xóa liên hệ của "${contact.fullName}" không?`,
     );
@@ -112,41 +89,79 @@ export default function AdminContacts() {
       setMessage("");
       setError("");
 
-      await contactService.deleteContact(
-        contact.contactId,
-      );
+      await contactService.deleteContact(contact.contactId);
 
       setContacts((previous) =>
-        previous.filter(
-          (item) =>
-            item.contactId !==
-            contact.contactId,
-        ),
+        previous.filter((item) => item.contactId !== contact.contactId),
       );
 
-      if (
-        selectedContact?.contactId ===
-        contact.contactId
-      ) {
+      if (selectedContact?.contactId === contact.contactId) {
         setSelectedContact(null);
       }
 
-      setMessage(
-        `Đã xóa liên hệ của "${contact.fullName}" thành công.`,
-      );
+      setMessage(`Đã xóa liên hệ của "${contact.fullName}" thành công.`);
     } catch (err) {
-      console.error(
-        "Lỗi xóa liên hệ:",
-        err,
-      );
+      console.error("Lỗi xóa liên hệ:", err);
 
       setError(
-        err.response?.data?.message ||
-          "Không thể xóa thông tin liên hệ.",
+        err.response?.data?.message || "Không thể xóa thông tin liên hệ.",
       );
     } finally {
       setDeletingId(null);
     }
+  };
+  const handleOpenDetail = (contact) => {
+    setSelectedContact(contact);
+    setReplyContent(contact.adminReply || "");
+    setMessage("");
+    setError("");
+  };
+  const handleReplyContact = async () => {
+    if (!selectedContact) {
+      return;
+    }
+
+    if (!replyContent.trim()) {
+      setError("Vui lòng nhập nội dung phản hồi.");
+      return;
+    }
+
+    try {
+      setReplyingId(selectedContact.contactId);
+      setMessage("");
+      setError("");
+
+      const updatedContact = await contactService.replyContact(
+        selectedContact.contactId,
+        replyContent.trim(),
+      );
+
+      setContacts((previous) =>
+        previous.map((item) =>
+          item.contactId === updatedContact.contactId ? updatedContact : item,
+        ),
+      );
+
+      setSelectedContact(updatedContact);
+      setReplyContent(updatedContact.adminReply || "");
+
+      setMessage(
+        `Đã gửi phản hồi cho "${updatedContact.fullName}" thành công.`,
+      );
+    } catch (err) {
+      console.error("Lỗi gửi phản hồi:", err);
+
+      setError(
+        err.response?.data?.message || "Không thể gửi phản hồi cho khách hàng.",
+      );
+    } finally {
+      setReplyingId(null);
+    }
+  };
+
+  const handleCloseDetail = () => {
+    setSelectedContact(null);
+    setReplyContent("");
   };
 
   return (
@@ -155,10 +170,7 @@ export default function AdminContacts() {
         <div>
           <h1>Quản lý liên hệ</h1>
 
-          <p>
-            Xem và xử lý thông tin liên hệ từ
-            khách hàng.
-          </p>
+          <p>Xem và xử lý thông tin liên hệ từ khách hàng.</p>
         </div>
 
         <button
@@ -171,17 +183,9 @@ export default function AdminContacts() {
         </button>
       </div>
 
-      {message && (
-        <div className="admin-message success">
-          {message}
-        </div>
-      )}
+      {message && <div className="admin-message success">{message}</div>}
 
-      {error && (
-        <div className="admin-message error">
-          {error}
-        </div>
-      )}
+      {error && <div className="admin-message error">{error}</div>}
 
       <section className="admin-contact-statistics">
         <div className="admin-stat-card">
@@ -194,17 +198,13 @@ export default function AdminContacts() {
         <input
           type="text"
           value={keyword}
-          onChange={(event) =>
-            setKeyword(event.target.value)
-          }
+          onChange={(event) => setKeyword(event.target.value)}
           placeholder="Tìm theo tên, email, số điện thoại hoặc nội dung..."
         />
       </div>
 
       {loading ? (
-        <p className="admin-loading">
-          Đang tải danh sách liên hệ...
-        </p>
+        <p className="admin-loading">Đang tải danh sách liên hệ...</p>
       ) : filteredContacts.length === 0 ? (
         <div className="admin-empty-orders">
           Không có thông tin liên hệ phù hợp.
@@ -219,88 +219,73 @@ export default function AdminContacts() {
                 <th>Thông tin liên hệ</th>
                 <th>Nội dung</th>
                 <th>Ngày gửi</th>
+                <th>Trạng thái</th>
                 <th>Thao tác</th>
               </tr>
             </thead>
 
             <tbody>
-              {filteredContacts.map(
-                (contact) => (
-                  <tr key={contact.contactId}>
-                    <td>
-                      <strong>
-                        #{contact.contactId}
-                      </strong>
-                    </td>
+              {filteredContacts.map((contact) => (
+                <tr key={contact.contactId}>
+                  <td>
+                    <strong>#{contact.contactId}</strong>
+                  </td>
 
-                    <td>
-                      <strong>
-                        {contact.fullName}
-                      </strong>
-                    </td>
+                  <td>
+                    <strong>{contact.fullName}</strong>
+                  </td>
 
-                    <td>
-                      <div className="admin-contact-info">
-                        <strong>
-                          {contact.email}
-                        </strong>
+                  <td>
+                    <div className="admin-contact-info">
+                      <strong>{contact.email}</strong>
 
-                        <span>
-                          {contact.phone ||
-                            "Không có SĐT"}
-                        </span>
-                      </div>
-                    </td>
+                      <span>{contact.phone || "Không có SĐT"}</span>
+                    </div>
+                  </td>
 
-                    <td className="admin-contact-message">
-                      {shortenMessage(
-                        contact.message,
-                      )}
-                    </td>
+                  <td className="admin-contact-message">
+                    {shortenMessage(contact.message)}
+                  </td>
 
-                    <td>
-                      {formatDate(
-                        contact.createdAt,
-                      )}
-                    </td>
+                  <td>{formatDate(contact.createdAt)}</td>
+                  <td>
+                    <span
+                      className={
+                        contact.replyStatus === "DA_TRA_LOI"
+                          ? "admin-contact-status replied"
+                          : "admin-contact-status pending"
+                      }
+                    >
+                      {contact.replyStatus === "DA_TRA_LOI"
+                        ? "Đã trả lời"
+                        : "Chưa trả lời"}
+                    </span>
+                  </td>
 
-                    <td>
-                      <div className="admin-contact-actions">
-                        <button
-                          type="button"
-                          className="admin-view-contact-button"
-                          onClick={() =>
-                            setSelectedContact(
-                              contact,
-                            )
-                          }
-                        >
-                          Chi tiết
-                        </button>
+                  <td>
+                    <div className="admin-contact-actions">
+                      <button
+                        type="button"
+                        className="admin-view-contact-button"
+                        onClick={() => handleOpenDetail(contact)}
+                      >
+                        Chi tiết
+                      </button>
 
-                        <button
-                          type="button"
-                          className="admin-delete-contact-button"
-                          disabled={
-                            deletingId ===
-                            contact.contactId
-                          }
-                          onClick={() =>
-                            handleDeleteContact(
-                              contact,
-                            )
-                          }
-                        >
-                          {deletingId ===
-                          contact.contactId
-                            ? "Đang xóa..."
-                            : "Xóa"}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ),
-              )}
+                      <button
+                        type="button"
+                        className="admin-delete-contact-button"
+                        disabled={deletingId === contact.contactId}
+                        onClick={() => handleDeleteContact(contact)}
+                      >
+                        {deletingId === contact.contactId
+                          ? "Đang xóa..."
+                          : "Xóa"}
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
@@ -309,36 +294,23 @@ export default function AdminContacts() {
       {selectedContact && (
         <div
           className="admin-contact-modal-overlay"
-          onClick={() =>
-            setSelectedContact(null)
-          }
+          onClick={handleCloseDetail}
         >
           <section
             className="admin-contact-modal"
-            onClick={(event) =>
-              event.stopPropagation()
-            }
+            onClick={(event) => event.stopPropagation()}
           >
             <div className="admin-contact-modal-header">
               <div>
-                <h2>
-                  Liên hệ #
-                  {selectedContact.contactId}
-                </h2>
+                <h2>Liên hệ #{selectedContact.contactId}</h2>
 
-                <p>
-                  {formatDate(
-                    selectedContact.createdAt,
-                  )}
-                </p>
+                <p>{formatDate(selectedContact.createdAt)}</p>
               </div>
 
               <button
                 type="button"
                 className="admin-modal-close"
-                onClick={() =>
-                  setSelectedContact(null)
-                }
+                onClick={handleCloseDetail}
               >
                 ×
               </button>
@@ -347,32 +319,63 @@ export default function AdminContacts() {
             <div className="admin-contact-detail">
               <div>
                 <span>Họ tên</span>
-                <strong>
-                  {selectedContact.fullName}
-                </strong>
+                <strong>{selectedContact.fullName}</strong>
               </div>
 
               <div>
                 <span>Email</span>
-                <strong>
-                  {selectedContact.email}
-                </strong>
+                <strong>{selectedContact.email}</strong>
               </div>
 
               <div>
                 <span>Số điện thoại</span>
-                <strong>
-                  {selectedContact.phone ||
-                    "Không có"}
-                </strong>
+                <strong>{selectedContact.phone || "Không có"}</strong>
               </div>
 
               <div className="full">
                 <span>Nội dung liên hệ</span>
 
-                <p>
-                  {selectedContact.message}
-                </p>
+                <p>{selectedContact.message}</p>
+              </div>
+              <div className="full">
+                <span>Phản hồi của quản trị viên</span>
+
+                <textarea
+                  className="admin-reply-textarea"
+                  value={replyContent}
+                  onChange={(event) => setReplyContent(event.target.value)}
+                  placeholder="Nhập nội dung phản hồi cho khách hàng..."
+                  rows={5}
+                  disabled={replyingId === selectedContact.contactId}
+                />
+
+                {selectedContact.repliedAt && (
+                  <small className="admin-reply-time">
+                    Đã trả lời lúc: {formatDate(selectedContact.repliedAt)}
+                  </small>
+                )}
+              </div>
+
+              <div className="admin-reply-actions">
+                <button
+                  type="button"
+                  className="admin-back-contact-button"
+                  onClick={handleCloseDetail}
+                  disabled={replyingId === selectedContact.contactId}
+                >
+                  Quay lại
+                </button>
+
+                <button
+                  type="button"
+                  className="admin-send-reply-button"
+                  onClick={handleReplyContact}
+                  disabled={replyingId === selectedContact.contactId}
+                >
+                  {replyingId === selectedContact.contactId
+                    ? "Đang gửi..."
+                    : "Gửi phản hồi"}
+                </button>
               </div>
             </div>
           </section>
@@ -381,4 +384,3 @@ export default function AdminContacts() {
     </main>
   );
 }
-

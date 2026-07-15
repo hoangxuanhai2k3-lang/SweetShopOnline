@@ -206,6 +206,8 @@ export default function Header() {
                 <Link to="/contact">Liên hệ</Link>
 
                 {isLoggedIn && <Link to="/my-orders">Đơn hàng của tôi</Link>}
+                
+                <Link to="/notifications">Thông báo</Link>
               </>
             )}
           </div>
